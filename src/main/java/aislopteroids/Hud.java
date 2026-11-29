@@ -137,29 +137,12 @@ final class Hud {
   }
 
   /**
-   * Marks something: brackets around it when it is on screen, otherwise an arrow at the edge of the screen in its
-   * direction. {@code toTarget} is the shortest way from the camera to it, {@code view} the camera's rotation.
+   * An arrow at the edge of the screen in the direction of something off screen (or behind), with its label.
+   * {@code toTarget} is the way from the camera to it, {@code view} the camera's rotation.
    */
-  static void marker(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees,
-      String label, float r, float g, float b) {
+  static void arrow(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, String label, float r,
+      float g, float b) {
     final var local = view.conjugate(new Quaternionf()).transform(new Vector3f(toTarget));
-    final float tanHalf = (float) Math.tan(Math.toRadians(fovDegrees) / 2);
-    final float aspect = (float) width / height;
-    if (local.z < 0f) {
-      final float nx = local.x / -local.z / (tanHalf * aspect);
-      final float ny = local.y / -local.z / tanHalf;
-      if (Math.abs(nx) < 0.95f && Math.abs(ny) < 0.9f) {
-        final float x = (nx * 0.5f + 0.5f) * width;
-        final float y = (0.5f - ny * 0.5f) * height;
-        final float s = Math.max(14f, Math.min(60f, 300f / local.length() * 4f));
-        corner(ui, x - s, y - s, 1, 1, r, g, b);
-        corner(ui, x + s, y - s, -1, 1, r, g, b);
-        corner(ui, x - s, y + s, 1, -1, r, g, b);
-        corner(ui, x + s, y + s, -1, -1, r, g, b);
-        text(ui, label, x - width(ui, label, 1f) / 2f, y + s + 4f, 1f, r, g, b, 1f);
-        return;
-      }
-    }
     // off screen (or behind): an arrow on a ring around the middle, pointing its way
     float dx = local.x;
     float dy = -local.y;
@@ -182,8 +165,36 @@ final class Hud {
     text(ui, label, x - width(ui, label, 1f) / 2f - dx * 22f, y - dy * 22f - 7f, 1f, r, g, b, 1f);
   }
 
-  private static void corner(UiCanvas ui, float x, float y, int sx, int sy, float r, float g, float b) {
-    ui.drawRect(sx > 0 ? x : x - 10f, sy > 0 ? y : y - 2f, 10f, 2f, r, g, b, 0.9f);
-    ui.drawRect(sx > 0 ? x : x - 2f, sy > 0 ? y : y - 10f, 2f, 10f, r, g, b, 0.9f);
+  /**
+   * Brackets around something and its label below, if it is on screen (returns whether it is).
+   * {@code alpha}: how strongly they are drawn (a copy beyond the arena's walls that fades with the distance).
+   */
+  static boolean brackets(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees,
+      String label, float r, float g, float b, float alpha) {
+    final var local = view.conjugate(new Quaternionf()).transform(new Vector3f(toTarget));
+    if (local.z >= 0f) {
+      return false;
+    }
+    final float tanHalf = (float) Math.tan(Math.toRadians(fovDegrees) / 2);
+    final float aspect = (float) width / height;
+    final float nx = local.x / -local.z / (tanHalf * aspect);
+    final float ny = local.y / -local.z / tanHalf;
+    if (Math.abs(nx) >= 0.95f || Math.abs(ny) >= 0.9f) {
+      return false;
+    }
+    final float x = (nx * 0.5f + 0.5f) * width;
+    final float y = (0.5f - ny * 0.5f) * height;
+    final float s = Math.max(14f, Math.min(60f, 300f / local.length() * 4f));
+    corner(ui, x - s, y - s, 1, 1, r, g, b, alpha);
+    corner(ui, x + s, y - s, -1, 1, r, g, b, alpha);
+    corner(ui, x - s, y + s, 1, -1, r, g, b, alpha);
+    corner(ui, x + s, y + s, -1, -1, r, g, b, alpha);
+    text(ui, label, x - width(ui, label, 1f) / 2f, y + s + 4f, 1f, r, g, b, alpha);
+    return true;
+  }
+
+  private static void corner(UiCanvas ui, float x, float y, int sx, int sy, float r, float g, float b, float alpha) {
+    ui.drawRect(sx > 0 ? x : x - 10f, sy > 0 ? y : y - 2f, 10f, 2f, r, g, b, 0.9f * alpha);
+    ui.drawRect(sx > 0 ? x : x - 2f, sy > 0 ? y : y - 10f, 2f, 10f, r, g, b, 0.9f * alpha);
   }
 }

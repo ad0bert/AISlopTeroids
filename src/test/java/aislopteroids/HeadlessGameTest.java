@@ -5,12 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
+import org.joml.Vector3f;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import aislopteroids.model.World;
 import engine.core.Engine;
 import engine.core.EngineConfig;
 import engine.debug.DebugOverlayPlugin;
@@ -73,5 +77,43 @@ class HeadlessGameTest {
     e.runTicks(60 * STEPS_PER_SECOND);
     final var state = e.states().current();
     assertTrue(state instanceof PlayState || state instanceof GameOverState, "still playing, or game over: " + state);
+  }
+
+  @Test
+  void everyRockDrawnIsARockInTheGame() throws ReflectiveOperationException {
+    System.setProperty("aislopteroids.autopilot", "true");
+    final var e = start();
+    e.runTicks(STEPS_PER_SECOND);
+    for (int second = 0; second < 40 && e.states().current() instanceof PlayState; second++) {
+      e.runTicks(STEPS_PER_SECOND);
+      final var play = (PlayState) e.states().current();
+      final var world = (World) field(play, "world");
+      final var view = field(play, "view");
+      final var viewer = (Vector3f) field(view, "viewer");
+      final float arena = world.arena();
+      final List<Vector3f> images = new ArrayList<>();
+      final List<Vector3f> drawn = new ArrayList<>();
+      for (var a : world.asteroids()) {
+        final var near = World.delta(viewer, a.position, new Vector3f(), arena).add(viewer);
+        final int n = WorldView.images(near, viewer, arena, 2f * a.radius(), images);
+        for (int i = 0; i < n; i++) {
+          drawn.add(new Vector3f(images.get(i)));
+        }
+      }
+      final var scene = e.scene();
+      for (var entity : scene.entities()) {
+        if (entity.name().endsWith(" rock") && scene.contains(entity)) {
+          final var p = entity.transform().position();
+          assertTrue(drawn.stream().anyMatch(d -> d.distance(p) < 1e-3f),
+              "a " + entity.name() + " at " + p + " that is no rock of the game (second " + second + ")");
+        }
+      }
+    }
+  }
+
+  private static Object field(Object o, String name) throws ReflectiveOperationException {
+    final var f = o.getClass().getDeclaredField(name);
+    f.setAccessible(true);
+    return f.get(o);
   }
 }
