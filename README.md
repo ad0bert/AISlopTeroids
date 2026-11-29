@@ -86,7 +86,9 @@ The numbers below are for Normal.
   tables are on the title screen, in turn with the controls, and are kept in your user data directory.
 - **Finding things:** the radar in the bottom right shows every rock and the enemy ship around you, seen from above
   with your view pointing up. A line from each blip shows whether it is above or below you. When only three rocks are
-  left, each gets a marker on screen, or an arrow at the edge when it's behind you.
+  left, each gets a marker on screen, or an arrow at the edge when it's behind you. Its copies beyond the arena's walls
+  get brackets too while they are on screen, fainter as they fade; the arrow always points to the nearest one. The
+  enemy ship's copies are marked the same way.
 - **Wrap-around:** the arena wraps around: what leaves on one side comes back on the other. You see through its walls:
   everything is drawn where it is nearest to you and again at its copies beyond the walls, up to about 146 m away,
   fading out from 106 m (just past the arena's farthest corner, so the nearest copy of anything is always solid). So
