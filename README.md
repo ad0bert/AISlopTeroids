@@ -67,7 +67,9 @@ Ambience: the title screen has a warm, breathing pad with a soft, low synth arpe
 The numbers below are for Normal.
 
 - **Asteroids:** a big asteroid (20 points) splits into two small ones when hit, and a small one (50 points) is
-  destroyed. The first wave has 10 big rocks, and clearing a wave starts the next one with one more.
+  destroyed. The first wave has 10 big rocks, and each wave has one more. The next wave starts when you clear
+  the rocks, or anyway 35 seconds after the last one started, on top of the rocks still left. The countdown to it shows
+  next to the wave number, amber for the last 5 seconds.
 - **Enemy ship:** it appears every 20–35 seconds, a little sooner with every wave (down to 40% of that), darts
   around, and fires at you twice a second. Its shots are slower than yours but accurate, so keep moving. Each hit is
   worth 100 points, and the third hit destroys it for 1000. It leaves after 25 seconds. A red marker on screen shows
@@ -79,8 +81,8 @@ The numbers below are for Normal.
   shielded for 3 seconds.
 - **Hyperspace:** `E` jumps your ship to a random place in the arena and stops it. It gets you out of a tight spot,
   but you might come out somewhere worse, and it needs 8 seconds before the next jump.
-- **Difficulty:** Easy has fewer and slower rocks, a slower enemy that aims worse and comes less often, scouts only from
-  wave 7, and an extra ship every 7,500 points. Hard has more and faster rocks, an enemy that is quicker, sharper, takes
+- **Difficulty:** Easy has fewer and slower rocks, 40 seconds between waves, a slower enemy that aims worse and comes less often, scouts only from
+  wave 7, and an extra ship every 7,500 points. Hard has more and faster rocks, 30 seconds between waves, an enemy that is quicker, sharper, takes
   four hits and comes more often, scouts from wave 3, a 2-second shield, and an extra ship every 15,000 points.
 - **Best scores:** a game that makes the ten best of its difficulty asks for your name (type it, then Enter). The
   tables are on the title screen, in turn with the controls, and are kept in your user data directory.
@@ -89,9 +91,9 @@ The numbers below are for Normal.
   left, each gets a marker on screen, or an arrow at the edge when it's behind you. Its copies beyond the arena's walls
   get brackets too while they are on screen, fainter as they fade; the arrow shows only while no copy of it is on
   screen, and points to the nearest one. The enemy ship is marked the same way.
-- **Wrap-around:** the arena wraps around: what leaves on one side comes back on the other. You see through its walls:
-  everything is drawn where it is nearest to you and again at its copies beyond the walls, up to about 146 m away,
-  fading out from 106 m (just past the arena's farthest corner, so the nearest copy of anything is always solid). So
+- **Wrap-around:** the arena is a cube 240 m across, and it wraps around: what leaves on one side comes back on the
+  other. You see through its walls: everything is drawn where it is nearest to you and again at its copies beyond the walls, up to about 250 m away,
+  fading out from 210 m (just past the arena's farthest corner, so the nearest copy of anything is always solid). So
   you never see a wall, and things come out of the distance instead of popping up; a faded rock is the copy of one you
   can see more clearly in another direction. Your shots reach about 77 m.
 

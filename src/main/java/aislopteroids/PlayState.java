@@ -419,9 +419,23 @@ final class PlayState extends LevelState {
       Hud.crosshair(ui, width, height);
     }
     Hud.text(ui, String.format(Locale.ROOT, "SCORE  %d", this.world.score()), 16f, 14f, 1.6f, 1f, 1f, 1f, 1f);
-    Hud.text(ui, "WAVE " + this.world.wave() + "    ROCKS " + this.world.asteroids().size() + "    "
-        + this.difficulty.label.toUpperCase(Locale.ROOT), 16f, 14f + Hud.lineHeight(ui, 1.6f) + 2f, 1.1f, 0.75f, 0.8f, 0.9f,
-        1f);
+    final var waveLine = "WAVE " + this.world.wave() + "    ROCKS " + this.world.asteroids().size() + "    "
+        + this.difficulty.label.toUpperCase(Locale.ROOT);
+    final float waveY = 14f + Hud.lineHeight(ui, 1.6f) + 2f;
+    Hud.text(ui, waveLine, 16f, waveY, 1.1f, 0.75f, 0.8f, 0.9f, 1f);
+    final float nextWave = this.world.nextWaveIn();
+    if (Float.isFinite(nextWave)) {
+      // the wave timer: amber, then blinking, as the next wave closes in
+      final int seconds = (int) Math.ceil(Math.max(0f, nextWave));
+      final var next = "NEXT WAVE " + seconds;
+      final float nextX = 16f + Hud.width(ui, waveLine, 1.1f) + 30f;
+      if (seconds <= 5) {
+        final float a = seconds <= 3 && (int) (this.time * 6) % 2 != 0 ? 0.45f : 1f;
+        Hud.text(ui, next, nextX, waveY, 1.1f, 1f, 0.75f, 0.3f, a);
+      } else {
+        Hud.text(ui, next, nextX, waveY, 1.1f, 0.75f, 0.8f, 0.9f, 1f);
+      }
+    }
     final int ships = Math.max(0, this.world.lives());
     final var lives = "SHIPS " + (ships > 6 ? "▲ x" + ships : "▲ ".repeat(ships).trim());
     Hud.text(ui, lives, width - Hud.width(ui, lives, 1.6f) - 16f, 14f, 1.6f, 0.6f, 1f, 0.8f, 1f);
