@@ -337,9 +337,7 @@ final class PlayState extends LevelState {
       final var toRock = new Vector3f();
       for (var rock : rocks) {
         this.world.delta(eye, rock.position, toRock);
-        Hud.marker(ui, width, height, toRock, view, fov, String.format(Locale.ROOT, "ROCK %.0f m", toRock.length()),
-            0.85f, 0.85f, 0.9f);
-        markCopies(ui, width, height, toRock, eye, 2f * rock.radius(), view, fov, "ROCK", 0.85f, 0.85f, 0.9f);
+        mark(ui, width, height, toRock, eye, 2f * rock.radius(), view, fov, "ROCK", 0.85f, 0.85f, 0.9f);
       }
     }
     final var boss = this.world.boss();
@@ -350,9 +348,7 @@ final class PlayState extends LevelState {
       final float r = 1f;
       final float g = scout ? 0.7f : 0.3f;
       final float b = scout ? 0.15f : 0.25f;
-      Hud.marker(ui, width, height, toBoss, view, fov, String.format(Locale.ROOT, "%s %.0f m", name, toBoss.length()),
-          r, g, b);
-      markCopies(ui, width, height, toBoss, eye, boss.kind.radius * 1.5f, view, fov, name, r, g, b);
+      mark(ui, width, height, toBoss, eye, boss.kind.radius * 1.5f, view, fov, name, r, g, b);
     }
     if (this.game.options().radar) {
       Radar.draw(ui, width, height, this.world, shipAt, view);
@@ -360,27 +356,34 @@ final class PlayState extends LevelState {
   }
 
   /**
-   * Brackets on screen for the copies beyond the arena's walls of something {@code toNearest} away (its nearest copy,
-   * which {@link Hud#marker} marks), fainter as they fade out with the distance. No arrows for them: those point the
-   * way to the nearest one.
+   * Marks something {@code toNearest} away (the way to its nearest copy): brackets around every copy of it on screen,
+   * beyond the arena's walls too (fainter as they fade out with the distance); and, only if none is on screen, an arrow
+   * at the edge of the screen pointing to the nearest one.
    */
-  private void markCopies(UiCanvas ui, int width, int height, Vector3f toNearest, Vector3f eye, float reach,
+  private void mark(UiCanvas ui, int width, int height, Vector3f toNearest, Vector3f eye, float reach,
       Quaternionf view, float fov, String name, float r, float g, float b) {
     final float arena = this.world.arena();
     final int n = WorldView.images(new Vector3f(eye).add(toNearest), eye, arena, reach, this.copies);
     final float start = WorldView.fadeStart(arena);
     final float end = WorldView.viewRadius(arena);
     final var to = new Vector3f();
-    for (int i = 1; i < n; i++) {
+    boolean seen = false;
+    for (int i = 0; i < n; i++) {
       this.copies.get(i).sub(eye, to);
       final float d = to.length();
       final float t = Math.max(0f, Math.min(1f, (d - start) / (end - start)));
       final float alpha = 1f - t * t * (3f - 2f * t); // as the copy itself fades (shaders/far.frag)
-      if (alpha > 0.05f) {
-        Hud.brackets(ui, width, height, to, view, fov, String.format(Locale.ROOT, "%s %.0f m", name, d), r, g, b,
-            alpha);
+      if (alpha > 0.05f && Hud.brackets(ui, width, height, to, view, fov, label(name, d), r, g, b, alpha)) {
+        seen = true;
       }
     }
+    if (!seen) {
+      Hud.arrow(ui, width, height, toNearest, view, label(name, toNearest.length()), r, g, b);
+    }
+  }
+
+  private static String label(String name, float distance) {
+    return String.format(Locale.ROOT, "%s %.0f m", name, distance);
   }
 
   /** Where the copies of something being marked are (reused). */

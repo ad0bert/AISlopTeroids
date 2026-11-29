@@ -137,14 +137,11 @@ final class Hud {
   }
 
   /**
-   * Marks something: brackets around it when it is on screen, otherwise an arrow at the edge of the screen in its
-   * direction. {@code toTarget} is the shortest way from the camera to it, {@code view} the camera's rotation.
+   * An arrow at the edge of the screen in the direction of something off screen (or behind), with its label.
+   * {@code toTarget} is the way from the camera to it, {@code view} the camera's rotation.
    */
-  static void marker(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees,
-      String label, float r, float g, float b) {
-    if (brackets(ui, width, height, toTarget, view, fovDegrees, label, r, g, b, 1f)) {
-      return;
-    }
+  static void arrow(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, String label, float r,
+      float g, float b) {
     final var local = view.conjugate(new Quaternionf()).transform(new Vector3f(toTarget));
     // off screen (or behind): an arrow on a ring around the middle, pointing its way
     float dx = local.x;
@@ -169,7 +166,7 @@ final class Hud {
   }
 
   /**
-   * Brackets around something and its label below, if it is on screen (returns whether it is): see {@link #marker}.
+   * Brackets around something and its label below, if it is on screen (returns whether it is).
    * {@code alpha}: how strongly they are drawn (a copy beyond the arena's walls that fades with the distance).
    */
   static boolean brackets(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees,
