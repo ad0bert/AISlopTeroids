@@ -88,9 +88,10 @@ The numbers below are for Normal.
   with your view pointing up. A line from each blip shows whether it is above or below you. When only three rocks are
   left, each gets a marker on screen, or an arrow at the edge when it's behind you.
 - **Wrap-around:** the arena wraps around: what leaves on one side comes back on the other. You see through its walls:
-  everything is drawn where it is nearest to you and again at its copies beyond the walls, up to 100 m away (less in a
-  small arena), fading out over the last 30 m. So you never see a wall, and things come out of the distance instead of
-  popping up; a far rock may be the same rock you see nearer in another direction. Your shots reach about 77 m.
+  everything is drawn where it is nearest to you and again at its copies beyond the walls, up to about 146 m away,
+  fading out from 106 m (just past the arena's farthest corner, so the nearest copy of anything is always solid). So
+  you never see a wall, and things come out of the distance instead of popping up; a faded rock is the copy of one you
+  can see more clearly in another direction. Your shots reach about 77 m.
 
 ### Tuning (playtesting)
 

@@ -21,7 +21,9 @@ class WrapViewTest {
   void theViewReachesPastTheWallsButLessInASmallArena() {
     assertTrue(WorldView.viewRadius(ARENA) > ARENA, "beyond the nearest wall");
     assertTrue(WorldView.fadeStart(ARENA) < WorldView.viewRadius(ARENA));
-    assertTrue(WorldView.fadeStart(ARENA) > ARENA, "the whole arena round the viewer is clear");
+    assertTrue(WorldView.fadeStart(ARENA) > ARENA * Math.sqrt(3),
+        "the nearest copy of anything, even in the arena's far corner, is solid: only copies beyond the walls fade");
+    assertTrue(WorldView.fadeStart(20f) > 20f * Math.sqrt(3));
     assertTrue(WorldView.viewRadius(20f) < WorldView.viewRadius(ARENA));
   }
 
@@ -31,9 +33,9 @@ class WrapViewTest {
     final var near = World.delta(viewer, new Vector3f(ARENA - 1f, 0f, 0f), new Vector3f(), ARENA);
     final List<Vector3f> out = new ArrayList<>();
     final int n = WorldView.images(near, viewer, ARENA, 2f, out);
-    assertEquals(2, n, "ahead, and its copy through the opposite wall");
     assertEquals(ARENA - 1f, out.get(0).x, 1e-3f, "the nearest first");
-    assertEquals(-ARENA - 1f, out.get(1).x, 1e-3f);
+    assertTrue(out.subList(1, n).stream().anyMatch(c -> c.distance(new Vector3f(-ARENA - 1f, 0f, 0f)) < 1e-3f),
+        "and its copy through the opposite wall");
   }
 
   @Test

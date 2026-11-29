@@ -48,6 +48,12 @@ final class WorldView {
   private final Map<Object, Boolean> seen = new IdentityHashMap<>();
   /** The entities drawn see-through, fading out ({@link Art#far}): those far from the viewer. */
   private final Map<Entity, Boolean> faded = new IdentityHashMap<>();
+  /**
+   * Entities added to the scene since the last {@link #sync}: the scene adds them only at its next flush, after it
+   * removes, so removing one now would leave it there for good. They are removed at the next sync instead.
+   */
+  private final Map<Entity, Boolean> justAdded = new IdentityHashMap<>();
+  private final List<Entity> removeLater = new ArrayList<>();
   /** Child entities (the boss's dome) that go when their parent goes. */
   private final Map<Entity, List<Entity>> attached = new IdentityHashMap<>();
   private final Random random = new Random(11L);
@@ -80,20 +86,23 @@ final class WorldView {
 
   /**
    * How far the viewer sees, in metres: the copies of things beyond the walls are drawn up to here, fading out from
-   * {@link #fadeStart}. Less in a small arena, where there would be many copies.
+   * {@link #fadeStart}.
    */
   static float viewRadius(float arena) {
-    return Math.min(VIEW, VIEW_ARENAS * arena);
+    return fadeStart(arena) + Math.min(FADE_WIDTH, arena);
   }
 
-  /** Where things start fading out with the distance. */
+  /**
+   * Where things start fading out with the distance: past the arena's farthest corner, so the nearest copy of anything
+   * is always solid; only the copies beyond the walls fade.
+   */
   static float fadeStart(float arena) {
-    return FADE_START * viewRadius(arena);
+    return arena * (float) Math.sqrt(3) + FADE_MARGIN;
   }
 
-  private static final float VIEW = 100f;
-  private static final float VIEW_ARENAS = 2.5f;
-  private static final float FADE_START = 0.7f;
+  /** How far past the arena's farthest corner the fade starts, and over how much it fades out. */
+  private static final float FADE_MARGIN = 2f;
+  private static final float FADE_WIDTH = 40f;
   /** How much nearer than where it turned see-through something must come to turn opaque again: no flicker. */
   private static final float FADE_HYSTERESIS = 3f;
 
@@ -104,10 +113,13 @@ final class WorldView {
     this.arena = world.arena();
     this.engine.backend().settings().shaderGlobals.set("uFarFade",
         new Vector2f(fadeStart(this.arena), viewRadius(this.arena)));
+    this.justAdded.clear(); // the scene has them now
+    this.removeLater.forEach(this.scene::remove);
+    this.removeLater.clear();
     this.seen.clear();
     for (Asteroid a : world.asteroids()) {
       final float reach = 2f * a.radius();
-      var e = entityFor(a, () -> newAsteroid(a, false));
+      var e = entityFor(a, a.position, reach, far -> newAsteroid(a, far));
       place(e, a.position);
       e.transform().rotation().rotateAxis(a.spinSpeed * dt, a.spinAxis);
       e = refit(a, e, reach, far -> newAsteroid(a, far));
@@ -115,7 +127,7 @@ final class WorldView {
     }
     this.bulletTime = world.tuning().bulletTime;
     for (Bullet b : world.bullets()) {
-      var e = entityFor(b, () -> newBullet(b, true, false));
+      var e = entityFor(b, b.position, 2f, far -> newBullet(b, true, far));
       place(e, b.position);
       final var offset = this.fromGun.get(b);
       if (offset != null) {
@@ -141,7 +153,7 @@ final class WorldView {
     final Boss boss = world.boss();
     if (boss != null) {
       final float reach = boss.kind.radius * 1.5f;
-      var e = entityFor(boss, () -> newBoss(boss.kind, true, false));
+      var e = entityFor(boss, boss.position, reach, far -> newBoss(boss.kind, true, far));
       place(e, boss.position);
       e.transform().rotation().rotateY((boss.kind == Boss.Kind.SCOUT ? 4f : 1.5f) * dt);
       e = refit(boss, e, reach, far -> newBoss(boss.kind, true, far));
@@ -164,11 +176,24 @@ final class WorldView {
 
   private void remove(Entity e) {
     this.faded.remove(e);
-    this.scene.remove(e);
+    removeFromScene(e);
     final var children = this.attached.remove(e);
     if (children != null) {
-      children.forEach(this.scene::remove);
+      children.forEach(this::removeFromScene);
     }
+  }
+
+  private void removeFromScene(Entity e) {
+    if (this.justAdded.containsKey(e)) {
+      this.removeLater.add(e);
+    } else {
+      this.scene.remove(e);
+    }
+  }
+
+  private void add(Entity e) {
+    this.justAdded.put(e, Boolean.TRUE);
+    this.scene.add(e);
   }
 
   /**
@@ -260,7 +285,7 @@ final class WorldView {
         e.transform().rotation().set(main.transform().rotation());
         e.transform().scale().set(main.transform().scale());
         e.transform().snapshot();
-        this.scene.add(e);
+        add(e);
         if (far) {
           this.faded.put(e, Boolean.TRUE);
         }
@@ -287,7 +312,7 @@ final class WorldView {
     next.transform().rotation().set(e.transform().rotation());
     next.transform().scale().set(e.transform().scale());
     next.transform().snapshot();
-    this.scene.add(next);
+    add(next);
     remove(e);
     if (farNow) {
       this.faded.put(next, Boolean.TRUE);
@@ -308,13 +333,21 @@ final class WorldView {
     return World.delta(this.viewer, position, dest, this.arena).add(this.viewer);
   }
 
-  private Entity entityFor(Object model, java.util.function.Supplier<Entity> create) {
+  /**
+   * The entity of {@code model}'s nearest copy; made (see-through and fading if it is far away) if it is new.
+   * {@code reach}: how far it reaches out from its middle.
+   */
+  private Entity entityFor(Object model, Vector3f position, float reach, Function<Boolean, Entity> create) {
     this.seen.put(model, Boolean.TRUE);
     var e = this.entities.get(model);
     if (e == null) {
-      e = create.get();
+      final boolean far = shown(position, this.tmp).distance(this.viewer) > fadeStart(this.arena) - reach;
+      e = create.apply(far);
+      if (far) {
+        this.faded.put(e, Boolean.TRUE);
+      }
       this.entities.put(model, e);
-      this.scene.add(e);
+      add(e);
     }
     return e;
   }
@@ -363,7 +396,7 @@ final class WorldView {
         .castShadows = false;
     glow.transform().scale().set(b.fromBoss ? 2.4f : 3.6f, b.fromBoss ? 2.4f : 3.6f, b.fromBoss ? 1.8f : 1.12f);
     glow.transform().setParent(e.transform());
-    this.scene.add(glow);
+    add(glow);
     this.attached.computeIfAbsent(e, k -> new ArrayList<>()).add(glow);
     if (!b.fromBoss && fromGun) {
       // drawn from the gun whose turn it is; the model has it on the line through the crosshair
@@ -410,7 +443,7 @@ final class WorldView {
       p.transform().rotation().set(part.rotation());
       p.transform().scale().set(part.scale());
       p.transform().setParent(e.transform());
-      this.scene.add(p);
+      add(p);
       this.attached.computeIfAbsent(e, k -> new ArrayList<>()).add(p);
     }
     return e;
@@ -518,7 +551,7 @@ final class WorldView {
       e.transform().scale().set(size);
       e.add(new Debris(this.scene, new Vector3f(dir).mul(speed).add(rockVelocity), randomDirection(new Vector3f()),
           1f + 5f * this.random.nextFloat(), 1.6f + 1.6f * this.random.nextFloat(), size, 0.35f, 0.15f));
-      this.scene.add(e);
+      add(e);
     }
     final var cloud = new Entity("dust");
     final var dustMaterial = this.art.dustMaterial(big);
@@ -528,7 +561,7 @@ final class WorldView {
         randomDirection(new Vector3f()));
     cloud.add(new Dust(this.scene, dustMaterial, new Vector3f(rockVelocity).mul(0.9f), radius * 0.6f,
         radius * (big ? 3.2f : 2.6f), 1.4f + 0.6f * this.random.nextFloat()));
-    this.scene.add(cloud);
+    add(cloud);
     for (int i = 0, n = this.art.quality.scale(5); i < n; i++) { // sparks: quick and bright
       final var e = new Entity("spark");
       e.add(new MeshRenderer(this.art.ball, far(this.art.fire, at)));
@@ -537,7 +570,7 @@ final class WorldView {
       e.transform().scale().set(size);
       e.add(new Debris(this.scene, randomDirection(new Vector3f()).mul(18f + 14f * this.random.nextFloat())
           .add(rockVelocity), new Vector3f(0f, 1f, 0f), 0f, 0.2f + 0.2f * this.random.nextFloat(), size));
-      this.scene.add(e);
+      add(e);
     }
   }
 
@@ -561,7 +594,7 @@ final class WorldView {
       light.castShadows = false;
       flash.add(light);
       flash.add(new Flash(this.scene, light, 0.7f));
-      this.scene.add(flash);
+      add(flash);
     }
 
     // a ragged cluster of puffs of fire, one after another, rather than one ball
@@ -576,7 +609,7 @@ final class WorldView {
       ball.add(new Blast(this.scene, fire, new Vector3f(drift).fma(2f, randomDirection(new Vector3f())),
           i == 0 ? 0f : 0.03f + 0.15f * this.random.nextFloat(), size * 0.25f, size,
           0.6f + 0.5f * this.random.nextFloat()));
-      this.scene.add(ball);
+      add(ball);
     }
 
     wreckage(at, shipVelocity, quality.scale(pieces), r * 0.32f, 11f, hull, trim);
@@ -587,7 +620,7 @@ final class WorldView {
     smoke.add(new MeshRenderer(this.art.dust, soot));
     smoke.transform().position().set(at);
     smoke.add(new Dust(this.scene, soot, drift, r * 0.5f, r * 3.2f, 2.6f));
-    this.scene.add(smoke);
+    add(smoke);
   }
 
   /** Torn pieces of hull: mostly small, a few large, flung out and tumbling, shrinking away only at the end. */
@@ -607,7 +640,7 @@ final class WorldView {
       e.add(new Debris(this.scene, new Vector3f(dir).mul(speed * (0.5f + this.random.nextFloat()) / (0.4f + share))
           .add(velocity), randomDirection(new Vector3f()), 2f + 8f * this.random.nextFloat(),
           1.8f + 1.7f * this.random.nextFloat(), size, 0.3f, 0.1f));
-      this.scene.add(e);
+      add(e);
     }
   }
 
@@ -621,7 +654,7 @@ final class WorldView {
       e.transform().scale().set(s);
       e.add(new Debris(this.scene, randomDirection(new Vector3f()).mul(speed * (0.5f + this.random.nextFloat()))
           .add(velocity), randomDirection(new Vector3f()), 6f, 0.4f + 0.6f * this.random.nextFloat(), s));
-      this.scene.add(e);
+      add(e);
     }
   }
 
