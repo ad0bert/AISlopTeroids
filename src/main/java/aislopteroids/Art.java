@@ -1,8 +1,12 @@
 package aislopteroids;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -174,6 +178,18 @@ final class Art {
     this.playerPaint.ambient.set(2f);
     this.scoutHull.ambient.set(1.5f); // paint: its colour takes the sky's light too, not only its gloss
     buildShips(res);
+    // everything in the arena fades out far away, where the copies beyond its walls are
+    final Set<Material> inArena = new LinkedHashSet<>(List.of(this.rockMaterial, this.smallRockMaterial,
+        this.shotMaterial, this.shotGlow, this.bossShotMaterial, this.bossShotGlow, this.fire));
+    for (var part : this.bossParts) {
+      inArena.add(part.material());
+    }
+    for (var part : this.scoutParts) {
+      inArena.add(part.material());
+    }
+    for (var m : inArena) {
+      this.farTwins.put(m, m.transparent ? fadesFar(m) : fadesFar(seeThrough(m)));
+    }
     this.starMaterial.pointSize = 1.5f;
     this.brightStarMaterial.pointSize = 2.5f;
 
@@ -209,14 +225,14 @@ final class Art {
     final var m = new Material().color(0.13f, 0.12f, 0.11f, 0.65f).transparent(); // smoke, once the fire has gone
     m.specular = 0f;
     m.emissive.set(5f, 3f, 1.5f);
-    return m;
+    return fadesFar(m);
   }
 
   /** Its own material for one cloud of smoke: dark, see-through points. */
   Material smokeMaterial() {
     final var m = new Material().color(0.16f, 0.15f, 0.14f, 0.75f).unlit().transparent();
     m.pointSize = 3.5f;
-    return m;
+    return fadesFar(m);
   }
 
   /** Its own material for one dust cloud (it fades on its own): unlit, see-through rock colour. */
@@ -224,7 +240,69 @@ final class Art {
     final var m = new Material().color(big ? 0.62f : 0.70f, big ? 0.58f : 0.62f, big ? 0.54f : 0.52f, 0.8f).unlit()
         .transparent();
     m.pointSize = 3f;
+    return fadesFar(m);
+  }
+
+  /** The shader of {@link #fadesFar}. */
+  static final String FAR_SHADER = "shaders/far.frag";
+
+  /** The materials of things in the arena, and how they look far away: see-through, fading with the distance. */
+  private final Map<Material, Material> farTwins = new IdentityHashMap<>();
+
+  /**
+   * How {@code m} looks far away, where it fades out (see {@link WorldView#fadeStart}): a see-through twin of an opaque
+   * material (opaque surfaces are cheaper and better near, so things change to it only as they get far); a see-through
+   * material fades as it is.
+   */
+  Material far(Material m) {
+    return this.farTwins.getOrDefault(m, m);
+  }
+
+  /**
+   * Makes see-through {@code m} fade out with the distance from the camera (from {@link WorldView#fadeStart} to
+   * {@link WorldView#viewRadius}).
+   */
+  static Material fadesFar(Material m) {
+    if (!m.transparent) {
+      throw new IllegalArgumentException("only see-through surfaces can fade");
+    }
+    m.fragmentShader = FAR_SHADER;
     return m;
+  }
+
+  /** A see-through copy of {@code m}, the same in every other way. */
+  static Material seeThrough(Material m) {
+    final var c = new Material();
+    c.texture = m.texture;
+    c.normalMap = m.normalMap;
+    c.normalScale = m.normalScale;
+    c.normalMapFlipY = m.normalMapFlipY;
+    c.specularMap = m.specularMap;
+    c.heightMap = m.heightMap;
+    c.heightScale = m.heightScale;
+    c.color.set(m.color);
+    c.specular = m.specular;
+    c.shininess = m.shininess;
+    c.pbr = m.pbr;
+    c.metallic = m.metallic;
+    c.roughness = m.roughness;
+    c.metalRoughMap = m.metalRoughMap;
+    c.reflectance = m.reflectance;
+    c.ambient.set(m.ambient);
+    c.uvScale.set(m.uvScale);
+    c.uvOffset.set(m.uvOffset);
+    c.clampUv = m.clampUv;
+    c.emissive.set(m.emissive);
+    c.emissiveMap = m.emissiveMap;
+    c.alphaCutoff = m.alphaCutoff;
+    c.unlit = m.unlit;
+    c.glass = m.glass;
+    c.pointSize = m.pointSize;
+    c.fragmentShader = m.fragmentShader;
+    c.vertexShader = m.vertexShader;
+    c.params.setAll(m.params);
+    c.transparent = true;
+    return c;
   }
 
   /** Where the sunlight comes from (the light's rotation), and so where the sky has its sun. */

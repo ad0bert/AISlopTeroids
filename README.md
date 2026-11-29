@@ -87,8 +87,10 @@ The numbers below are for Normal.
 - **Finding things:** the radar in the bottom right shows every rock and the enemy ship around you, seen from above
   with your view pointing up. A line from each blip shows whether it is above or below you. When only three rocks are
   left, each gets a marker on screen, or an arrow at the edge when it's behind you.
-- **Wrap-around:** the arena wraps around: what leaves on one side comes back on the other. Everything is drawn where
-  it is nearest to you, so you never see a wall; space just goes on.
+- **Wrap-around:** the arena wraps around: what leaves on one side comes back on the other. You see through its walls:
+  everything is drawn where it is nearest to you and again at its copies beyond the walls, up to 100 m away (less in a
+  small arena), fading out over the last 30 m. So you never see a wall, and things come out of the distance instead of
+  popping up; a far rock may be the same rock you see nearer in another direction. Your shots reach about 77 m.
 
 ### Tuning (playtesting)
 
@@ -153,7 +155,7 @@ tagging. Actions → release → Run workflow, with a tag, publishes an existing
 | | |
 |---|---|
 | `aislopteroids.model` | The rules, without rendering: `World` (arena, asteroids, bullets, enemy ships, ship, waves, score) steps by a fixed time step and reports `GameEvent`s, with its numbers from a `Tuning` (a `Difficulty`'s values, plus `tuning.properties`). Deterministic for a seed and a tuning, and unit-tested. |
-| `WorldView` | Mirrors a `World` with engine entities, drawn at their nearest wrap-around copy; turns events into debris and sounds. |
+| `WorldView` | Mirrors a `World` with engine entities, drawn at their nearest wrap-around copy and at the copies beyond the walls, which fade out far away (`shaders/far.frag`, `Art.far`); turns events into debris and sounds. |
 | `TitleState`, `PlayState`, `PauseState`, `GameOverState` | The screens, as engine game states. `TitleState` and `PlayState` are `LevelState`s that own the scene. `GameOverState` takes the name for the score table. |
 | `RockArt` | The rocks' shapes (a sphere pushed in and out by random lumps and craters, one per seed) and their surface: a seamless height field turned into a colour texture and a bump map. Also the sharp-edged chips and the dust cloud a rock breaks into (`Debris`, `Dust`). |
 | `ShipArt` | The ships' parts, turned on a lathe from profiles (the enemies' hulls, rim band, domes, engine plate, the player's fuselage), and the space around everything as a sky image (a sun, a planet's blue shine, a faint nebula) for the polished hulls to reflect. Also the hulls' wear (plates, rivets, grime, scratches) and the torn pieces of hull a ship blows up into (with `Blast` for its fire and `Flash` for its light). |
