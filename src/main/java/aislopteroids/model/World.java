@@ -24,7 +24,8 @@ import org.joml.Vector3f;
  * after a moment. Every ship, the first one too, is shielded for a few seconds. Every so many points bring an extra
  * ship.</li>
  * <li>Hyperspace jumps the ship to a random place in the arena, as a last resort: it might be a worse one.</li>
- * <li>When no asteroids are left, the next wave starts with one more big asteroid.</li>
+ * <li>When no asteroids are left, the next wave starts with one more big asteroid. It also starts when the wave
+ * timer runs out ({@code waves.interval} after the last wave started), on top of the rocks still left.</li>
  * </ul>
  *
  * The numbers (speeds, timings, counts, scores) come from a {@link Tuning}. {@link #step} advances everything by a
@@ -49,6 +50,8 @@ public final class World {
   private Boss boss;
   private float bossDelay;
   private float nextWaveIn = -1f;
+  /** Until the next wave comes anyway, rocks left or not ({@code waves.interval}); infinite if it is off. */
+  private float waveTimer = Float.POSITIVE_INFINITY;
   private int score;
   private int lives;
   private int wave;
@@ -128,6 +131,20 @@ public final class World {
 
   public int wave() {
     return this.wave;
+  }
+
+  /**
+   * Seconds until the next wave: the time left on the wave timer, or, once every rock is gone, until the next wave
+   * comes after clearing. Infinite if there is no ship or the timer is off and rocks are left.
+   */
+  public float nextWaveIn() {
+    if (this.ship == null) {
+      return Float.POSITIVE_INFINITY;
+    }
+    if (this.asteroids.isEmpty()) {
+      return this.nextWaveIn < 0f ? this.t.waveDelay : Math.min(this.nextWaveIn, this.waveTimer);
+    }
+    return this.waveTimer;
   }
 
   public boolean isGameOver() {
@@ -422,6 +439,13 @@ public final class World {
   }
 
   private void stepWaves(float dt) {
+    this.waveTimer -= dt;
+    if (this.waveTimer <= 0f) {
+      // time's up: the next wave comes on top of whatever rocks are left
+      this.nextWaveIn = -1f;
+      startWave(this.wave + 1);
+      return;
+    }
     if (!this.asteroids.isEmpty()) {
       return;
     }
@@ -437,6 +461,7 @@ public final class World {
 
   private void startWave(int number) {
     this.wave = number;
+    this.waveTimer = this.t.waveInterval > 0f ? this.t.waveInterval : Float.POSITIVE_INFINITY;
     final int count = Math.min(this.t.maxRocks, this.t.firstWaveRocks + number - 1);
     for (int i = 0; i < count; i++) {
       spawnBig();

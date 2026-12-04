@@ -207,6 +207,46 @@ class WorldTest {
   }
 
   @Test
+  void theWaveTimerBringsTheNextWaveOnTopOfTheRocksLeft() {
+    final var w = World.newGame(1L);
+    w.ship().invulnerable = 1000f;
+    w.clearAsteroids();
+    w.addAsteroid(Asteroid.Size.BIG, new Vector3f(0f, 0f, -T.arena + 5f), new Vector3f());
+    w.drainEvents();
+    assertEquals(T.waveInterval, w.nextWaveIn(), 0.01f);
+    run(w, T.waveInterval - 1f, Controls.NONE);
+    assertEquals(1, w.wave());
+    assertEquals(1f, w.nextWaveIn(), 0.05f, "the countdown runs down");
+    run(w, 1.1f, Controls.NONE);
+    assertEquals(2, w.wave(), "time's up: the next wave comes though a rock is left");
+    assertEquals(1 + T.firstWaveRocks + 1, w.asteroids().size(), "the new wave comes on top of the rock left");
+    assertTrue(w.drainEvents().contains(new GameEvent.WaveStarted(2)));
+    assertEquals(T.waveInterval, w.nextWaveIn(), 0.15f, "the timer starts again with the new wave");
+  }
+
+  @Test
+  void clearingAWaveStartsTheTimerAgain() {
+    final var w = empty();
+    assertEquals(T.waveDelay, w.nextWaveIn(), 0.01f, "cleared: the countdown is the short wait for the next wave");
+    run(w, T.waveDelay + 0.1f, Controls.NONE);
+    assertEquals(2, w.wave());
+    assertEquals(T.waveInterval, w.nextWaveIn(), 0.15f, "the new wave starts the timer again");
+  }
+
+  @Test
+  void noWaveTimerWithAnIntervalOfZero() {
+    final var t = new Tuning();
+    t.waveInterval = 0f;
+    final var w = World.newGame(1L, t);
+    w.ship().invulnerable = 100000f;
+    w.clearAsteroids();
+    w.addAsteroid(Asteroid.Size.BIG, new Vector3f(0f, 0f, -t.arena + 5f), new Vector3f());
+    assertTrue(Float.isInfinite(w.nextWaveIn()));
+    run(w, 200f, Controls.NONE);
+    assertEquals(1, w.wave());
+  }
+
+  @Test
   void theBossShootsAtThePlayerAndTakesThreeHits() {
     final var w = empty();
     final var boss = w.summonBoss();

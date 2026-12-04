@@ -118,6 +118,9 @@ class TuningTest {
     assertTrue(easy.enemyFireInterval > normal.enemyFireInterval
         && normal.enemyFireInterval > hard.enemyFireInterval);
     assertTrue(easy.scoutFromWave > normal.scoutFromWave && normal.scoutFromWave > hard.scoutFromWave);
+    assertEquals(40f, easy.waveInterval);
+    assertEquals(35f, normal.waveInterval);
+    assertEquals(30f, hard.waveInterval);
   }
 
   @Test

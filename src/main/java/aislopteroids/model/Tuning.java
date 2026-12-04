@@ -32,7 +32,7 @@ import java.util.function.Function;
  */
 public final class Tuning {
   // the arena
-  public float arena = 60f;
+  public float arena = 120f;
   // the player's ship
   public float shipAcceleration = 30f;
   public float shipMaxSpeed = 25f;
@@ -62,6 +62,7 @@ public final class Tuning {
   public float rockFriction = 0.3f;
   public float safeDistance = 25f;
   public float waveDelay = 2.5f;
+  public float waveInterval = 35f;
   // the enemy ship
   public int enemyHealth = 3;
   public float enemySpeed = 20f;
@@ -163,6 +164,8 @@ public final class Tuning {
         t -> t.safeDistance, (t, v) -> t.safeDistance = v.floatValue());
     f("waves.delay", "seconds between clearing a wave and the next", 0f, t -> t.waveDelay,
         (t, v) -> t.waveDelay = v.floatValue());
+    f("waves.interval", "seconds after a wave starts until the next one comes anyway, rocks left or not (0 = only "
+        + "when cleared)", 0f, t -> t.waveInterval, (t, v) -> t.waveInterval = v.floatValue());
     i("enemy.health", "hits the enemy ship takes", 1, t -> t.enemyHealth, (t, v) -> t.enemyHealth = v.intValue());
     f("enemy.speed", "metres per second", 0f, t -> t.enemySpeed, (t, v) -> t.enemySpeed = v.floatValue());
     f("enemy.stay", "seconds before it leaves", 1f, t -> t.enemyStay, (t, v) -> t.enemyStay = v.floatValue());
