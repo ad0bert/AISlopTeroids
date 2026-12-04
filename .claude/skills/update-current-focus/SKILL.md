@@ -72,7 +72,7 @@ git worktree remove --force /tmp/po-focus
 ```
 - Keep at most one open focus pull request. Continuing one: the push updates it; comment what changed. Otherwise
   create it:
-  `gh api repos/ad0bert/AISlopTeroids/pulls -f title="Product goal: next focus" -f head=po/focus-<date> -f base=main -f body=@/tmp/focus-pr.md`
+  `gh api repos/ad0bert/AISlopTeroids/pulls -f title="Product goal: next focus" -f head=po/focus-<date> -f base=main -F body=@/tmp/focus-pr.md`
 - Body: what was reached (items, tickets, PRs), the new items and the long-term goals they come from, why these
   and why now, and "Peter: merge to accept; edit or close to change it." End with
   "(proposed by the project's PO agent)".

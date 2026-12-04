@@ -20,7 +20,7 @@ For each open issue labelled `status:ready-for-qa` (or the ticket you were given
    objects, a new high score, unusual options and tuning values, the three views.
 4. Judge it as a player: is it clear what happens? Does it look and read right in the screenshot? Is it fair and
    fun? Is it described in README.md where players look? Is the PR's "Release note" true and understandable?
-5. Comment the report on the PR (`gh api repos/ad0bert/AISlopTeroids/issues/<pr>/comments -f body=@/tmp/qa.md`):
+5. Comment the report on the PR (`gh api repos/ad0bert/AISlopTeroids/issues/<pr>/comments -F body=@/tmp/qa.md`):
    "QA round <k>: PASS|FAIL", a table of criteria with pass / fail / not verified and evidence, bugs (steps,
    expected, actual), and suggestions (marked "suggestion"). If an engine bug is the cause, say so: the PO may
    request an engine change.
