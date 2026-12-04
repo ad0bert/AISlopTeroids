@@ -13,13 +13,13 @@ GitHub access: only `gh api` (REST) on ad0bert/AISlopTeroids. `gh issue` / `gh p
 and sessions cannot call the engine's GitHub API at all. Examples:
 - list:    `gh api "repos/ad0bert/AISlopTeroids/issues?state=open&per_page=100"` (skip entries with `pull_request`)
 - read:    `gh api repos/ad0bert/AISlopTeroids/issues/<n>` and `.../issues/<n>/comments`
-- create:  `gh api repos/ad0bert/AISlopTeroids/issues -f title=... -f body=@/tmp/body.md -f "labels[]=type:story"`
-- comment: `gh api repos/ad0bert/AISlopTeroids/issues/<n>/comments -f body=@/tmp/c.md`
+- create:  `gh api repos/ad0bert/AISlopTeroids/issues -f title=... -F body=@/tmp/body.md -f "labels[]=type:story"`
+- comment: `gh api repos/ad0bert/AISlopTeroids/issues/<n>/comments -F body=@/tmp/c.md`
 - labels:  `gh api repos/ad0bert/AISlopTeroids/issues/<n>/labels -f "labels[]=triaged"`
 - close:   `gh api --method PATCH repos/ad0bert/AISlopTeroids/issues/<n> -f state=closed -f state_reason=not_planned`
-Write bodies to /tmp first and pass them with `body=@file`. Never PUT or DELETE, never GraphQL. Write only to
-issues, labels and comments, plus the one focus pull request of the update-current-focus skill; releases, tags,
-compare and all other pulls are read-only for you.
+Write bodies to /tmp first and pass them with `-F body=@file` (capital F: `-f` sends the literal path).
+Never PUT or DELETE, never GraphQL. Write only to issues, labels and comments, plus the one focus pull request of
+the update-current-focus skill; releases, tags, compare and all other pulls are read-only for you.
 
 First run: create the labels from CLAUDE.md that do not exist yet
 (`gh api repos/ad0bert/AISlopTeroids/labels -f name=status:todo -f color=ededed`).

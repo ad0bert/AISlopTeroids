@@ -31,6 +31,7 @@ Roles live in `.claude/agents/`: `product-owner`, `developer`, `qa-tester`.
 - **The backlog is GitHub issues** of ad0bert/AISlopTeroids. Nothing about tickets is kept in files.
 - GitHub access only with `gh api` (REST) on this repository. `gh issue` / `gh pr` use GraphQL, which cloud sessions
   block, and the engine's GitHub API is out of reach (read the engine through `~/engine-src`). Never PUT or DELETE.
+  Send issue, PR and comment bodies from a file with `-F body=@file`: `-f body=@file` posts the literal path.
 
 ### Labels
 | Label | Meaning |

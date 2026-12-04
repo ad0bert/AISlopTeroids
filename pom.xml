@@ -6,7 +6,7 @@
 
   <groupId>io.github.ad0bert</groupId>
   <artifactId>ai-slop-teroids</artifactId>
-  <version>0.6.0-SNAPSHOT</version>
+  <version>0.8.0-SNAPSHOT</version>
 
   <name>AISlopTeroids</name>
   <description>A 3D first-person take on the classic Asteroids, built on EngineNamedScratch.</description>

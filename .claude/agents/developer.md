@@ -29,7 +29,7 @@ Workflow for one ticket:
    change from its release notes, remove `WORKAROUND engine` code the new version makes unnecessary, update the
    engine version in README.md "Build and run".
 8. Commit ("#<n>: <title>"), `git push -u origin ticket/<n>-<slug>`, open a PR if none exists:
-   `gh api repos/ad0bert/AISlopTeroids/pulls -f title="#<n>: <title>" -f head=ticket/<n>-<slug> -f base=main -f body=@/tmp/pr.md`
+   `gh api repos/ad0bert/AISlopTeroids/pulls -f title="#<n>: <title>" -f head=ticket/<n>-<slug> -f base=main -F body=@/tmp/pr.md`
    PR body: "Closes #<n>" (and "Closes #<source>" if the ticket has one), what changed, how to verify (exact
    commands), known gaps, and "## Release note": one or two lines for players. Do not edit release-notes/ in a
    ticket PR.
