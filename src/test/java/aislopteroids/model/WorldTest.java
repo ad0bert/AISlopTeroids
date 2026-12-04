@@ -179,6 +179,88 @@ class WorldTest {
     assertEquals(T.lives - 1, w.lives());
   }
 
+  /** A world whose ship was just destroyed, with nothing else in it. */
+  private static World shipLost() {
+    final var w = empty();
+    w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(), new Vector3f());
+    w.step(DT, Controls.NONE);
+    assertFalse(w.ship().alive);
+    assertTrue(w.asteroids().isEmpty(), "the small rock that hit the ship was destroyed");
+    w.drainEvents();
+    return w;
+  }
+
+  private static boolean respawned(World w) {
+    return w.drainEvents().stream().anyMatch(e -> e instanceof GameEvent.ShipRespawned);
+  }
+
+  @Test
+  void theNextShipWaitsWhileARockIsNearTheMiddle() {
+    final var w = shipLost();
+    // its surface just inside the safe distance
+    final var rock = w.addAsteroid(Asteroid.Size.BIG,
+        new Vector3f(0f, 0f, T.safeDistance + World.BIG_RADIUS - 0.5f), new Vector3f());
+    run(w, T.respawnDelay + 0.5f, Controls.NONE);
+    assertFalse(w.ship().alive, "not into a rock");
+    assertFalse(respawned(w));
+    assertTrue(w.waitingForSpace());
+
+    // the rock moves off: the ship comes in the very next step, fully shielded
+    rock.position.set(0f, 0f, T.safeDistance + World.BIG_RADIUS + 0.5f);
+    w.step(DT, Controls.NONE);
+    assertTrue(w.ship().alive);
+    assertFalse(w.waitingForSpace());
+    assertEquals(T.shieldTime, w.ship().invulnerable, 1e-6f);
+    assertEquals(0f, w.ship().position.length(), 1e-4f, "in the middle");
+    assertTrue(respawned(w));
+  }
+
+  @Test
+  void theNextShipComesWhenTheRockNearTheMiddleIsGone() {
+    final var w = shipLost();
+    w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(3f, 4f, 0f), new Vector3f());
+    run(w, T.respawnDelay + 1f, Controls.NONE);
+    assertFalse(w.ship().alive);
+    w.clearAsteroids();
+    w.step(DT, Controls.NONE);
+    assertTrue(w.ship().alive);
+    assertEquals(T.shieldTime, w.ship().invulnerable, 1e-6f);
+    assertTrue(respawned(w));
+  }
+
+  @Test
+  void theNextShipWaitsWhileTheEnemyShipIsNearTheMiddle() {
+    final var w = shipLost();
+    final var boss = w.summonBoss();
+    w.drainEvents();
+    for (float t = 0f; t < T.respawnDelay + 0.5f; t += DT) {
+      boss.position.set(0f, -10f, 0f); // it would dart off on its own
+      w.step(DT, Controls.NONE);
+    }
+    assertFalse(w.ship().alive, "not into the enemy ship");
+    assertFalse(respawned(w));
+
+    boss.position.set(0f, -T.safeDistance - boss.radius() - 20f, 0f);
+    w.step(DT, Controls.NONE);
+    assertTrue(w.ship().alive);
+    assertTrue(respawned(w));
+  }
+
+  @Test
+  void theNextShipComesAnywayIfTheMiddleNeverClears() {
+    final var w = shipLost();
+    w.addAsteroid(Asteroid.Size.BIG, new Vector3f(0f, 0f, -10f), new Vector3f());
+    run(w, T.respawnDelay + T.respawnMaxWait - 0.2f, Controls.NONE);
+    assertFalse(w.ship().alive, "still waiting");
+    assertTrue(w.waitingForSpace());
+    assertFalse(respawned(w));
+    run(w, 0.4f, Controls.NONE);
+    assertTrue(w.ship().alive, "the game never stalls");
+    assertTrue(respawned(w));
+    assertTrue(w.ship().invulnerable > T.shieldTime - 0.4f, "shielded as ever");
+    assertEquals(1, w.asteroids().size(), "the shield let the rock pass");
+  }
+
   @Test
   void losingTheLastLifeEndsTheGame() {
     final var w = empty();

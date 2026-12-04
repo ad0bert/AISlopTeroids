@@ -77,8 +77,9 @@ The numbers below are for Normal.
 - **Scout:** from wave 5 on, about half the enemy ships are scouts instead: small, yellow and quick. It turns often, aims
   worse and fires less, and half the time it sees your shot coming and swerves. One hit destroys it, for 1500 points.
 - **Lives:** you have 3 ships, and every 10,000 points bring another. Touching a rock or the enemy ship, or being hit
-  by its shot, costs one. The next ship appears in the middle after 2 seconds. Every ship, the first one too, is
-  shielded for 3 seconds.
+  by its shot, costs one. The next ship appears in the middle after 2 seconds, once no rock or enemy ship is within
+  25 m of it ("WAITING FOR A CLEAR SPACE" shows meanwhile); if the middle stays busy, it comes anyway 5 seconds later.
+  Every ship, the first one too, is shielded for 3 seconds.
 - **Hyperspace:** `E` jumps your ship to a random place in the arena and stops it. It gets you out of a tight spot,
   but you might come out somewhere worse, and it needs 8 seconds before the next jump.
 - **Difficulty:** Easy has fewer and slower rocks, 40 seconds between waves, a slower enemy that aims worse and comes less often, scouts only from

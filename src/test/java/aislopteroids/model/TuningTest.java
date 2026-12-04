@@ -199,6 +199,35 @@ class TuningTest {
   }
 
   @Test
+  void theLongestWaitForAClearMiddleIsTuned() throws IOException {
+    final var file = this.dir.resolve("tuning.example.properties");
+    Tuning.writeExample(file);
+    final var text = Files.readString(file);
+    assertTrue(text.contains("#ship.respawnMaxWait = 5"), text);
+    assertTrue(text.contains("waits for no rock or enemy ship near the middle"), text);
+    assertEquals(5f, new Tuning().respawnMaxWait);
+
+    final var loaded = parse("ship.respawnMaxWait = 0");
+    assertTrue(loaded.custom());
+    assertTrue(loaded.problems().isEmpty(), loaded.problems().toString());
+    assertEquals(0f, loaded.tuning().respawnMaxWait);
+    assertFalse(parse("ship.respawnMaxWait = -1").problems().isEmpty(), "no negative wait");
+
+    // no extra wait: the next ship comes after ship.respawnDelay, rock in the middle or not
+    final var w = World.newGame(3L, loaded.tuning());
+    w.clearAsteroids();
+    w.ship().invulnerable = 0f;
+    w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(), new Vector3f());
+    w.step(1f / 60f, Controls.NONE);
+    assertFalse(w.ship().alive);
+    w.addAsteroid(Asteroid.Size.BIG, new Vector3f(0f, 0f, -10f), new Vector3f());
+    for (float t = 0f; t < loaded.tuning().respawnDelay + 0.05f; t += 1f / 60f) {
+      w.step(1f / 60f, Controls.NONE);
+    }
+    assertTrue(w.ship().alive);
+  }
+
+  @Test
   void difficultiesStepAndParse() {
     assertEquals(Difficulty.HARD, Difficulty.NORMAL.step(1));
     assertEquals(Difficulty.HARD, Difficulty.HARD.step(1), "stays at the end");

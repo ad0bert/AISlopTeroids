@@ -40,6 +40,7 @@ public final class Tuning {
   public float shipBrake = 25f;
   public int lives = 3;
   public float respawnDelay = 2f;
+  public float respawnMaxWait = 5f;
   public float shieldTime = 3f;
   public int extraLifeEvery = 10000;
   public float hyperspaceCooldown = 8f;
@@ -127,6 +128,8 @@ public final class Tuning {
     i("ship.lives", "ships per game", 1, t -> t.lives, (t, v) -> t.lives = v.intValue());
     f("ship.respawnDelay", "seconds until the next ship appears", 0.1f, t -> t.respawnDelay,
         (t, v) -> t.respawnDelay = v.floatValue());
+    f("ship.respawnMaxWait", "seconds more the next ship waits for no rock or enemy ship near the middle; then it"
+        + " appears anyway", 0f, t -> t.respawnMaxWait, (t, v) -> t.respawnMaxWait = v.floatValue());
     f("ship.shieldTime", "seconds a new ship cannot be hit", 0f, t -> t.shieldTime,
         (t, v) -> t.shieldTime = v.floatValue());
     i("ship.extraLifeEvery", "points for each extra ship (0 = none)", 0, t -> t.extraLifeEvery,
