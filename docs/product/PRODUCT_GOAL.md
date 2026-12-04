@@ -21,7 +21,83 @@ space: easy to pick up, hard to master, and good-looking with everything generat
 - CI (`.github/workflows/build.yml`) stays green.
 - A new player understands the controls and rules from the title screen and README alone.
 
+## Long-term goals (PROPOSAL, Peter: accept, cut or reorder)
+
+> Where the game should be in a year or two. These are horizons, not tickets: the PO only writes tickets from
+> "Current focus". Peter moves a goal up into the current focus when its time has come. Each goal says what it builds
+> on, so the order matters more than the dates.
+
+North star: **AISlopTeroids 1.0 on Steam**: a polished arcade game with a short-run progression loop, co-op with
+friends, achievements and leaderboards, and room for players' own content.
+
+### Horizon 1: deeper arcade game (next few 0.x minors, no new technology)
+1. **Enemy variety.** Today: the enemy ship and the scout. Add enemies that each ask for a different answer from the
+   player, e.g. a *miner* that lays slow mines, a *swarm* of weak drones that circle you, a *tanker* that drags a rock
+   at you, a *hunter* that only appears when you camp, and a wave-10 *carrier* (a big multi-part ship that launches
+   drones). Each enemy is readable at a glance (shape, colour, sound) and on the radar. Ticket-sized, one per enemy.
+2. **Game modes.** A mode is a rule set over the same world: **Classic** (today's game, the one with the best-score
+   tables, kept pure), **Time Attack** (3 minutes, best score), **Survival** (one ship, endless waves),
+   **Zen** (no enemies, no death, for relaxing), **Daily Challenge** (the same seeded run for everyone that day).
+   First step: a mode selection on the title screen and per-mode best scores; Daily Challenge needs a seeded,
+   reproducible `World` (also helps tests, replays and multiplayer).
+3. **Achievements (local first).** Counted from the `GameEvent` stream into a persisted stats file; shown on a title
+   screen page and as a toast in game. Behind a small `Achievements` interface so Steam can back it later
+   (Horizon 4). Mix of skill ("clear wave 10 without hyperspace"), discovery ("destroy a scout by shooting
+   through the wrap-around wall") and milestones ("1,000 rocks"). No grind-only achievements.
+
+### Horizon 2: progression (new loop, still single player)
+4. **Resource harvesting.** Destroyed asteroids drop pickups (ore, crystals, rare ones from small rocks or special
+   veined asteroids) that drift and wrap like everything else, collected by flying through them or with a tractor
+   beam. Gives a reason to fly close and a risk/reward choice between collecting and shooting.
+5. **Ship upgrades.** Spend resources on upgrades: between waves in a **Run** mode (roguelite: pick 1 of 3 upgrades,
+   lost at game over) and, optionally, permanently in a hangar. Weapons (spread, piercing, homing, charge shot),
+   shield, thrust, hyperspace cooldown, radar range, tractor beam. Rule: **Classic stays upgrade-free**, so its best
+   scores stay comparable.
+6. **New ships.** Several player ships with a clear trade-off (fast and fragile, slow and armoured, one with
+   strafing thrusters, one with a different weapon), unlocked by achievements or resources. Each has its own model,
+   cockpit and sound. A save profile (separate from options and best scores) holds unlocks and resources.
+
+### Horizon 3: assets, content and other players
+7. **Use asset files.** Lift the "everything in code" rule where files are better: ship and enemy models (glTF),
+   music and recorded sounds, fonts, store and title art. Keep generated content where it shines (rocks, star
+   field, explosions) and keep the generators as fallbacks. The engine already loads glTF/OBJ, images, HDR and
+   audio, and hot-reloads them. Rules: every asset has a recorded licence and source (`assets/CREDITS.md`), sources
+   (e.g. `.blend`) are kept next to exports, the repository stays buildable without external tools, and big binaries
+   go through Git LFS.
+8. **User-generated content.** In steps, data only, never code (no jars or scripts):
+   (a) `tuning.properties` already exists: share it as a named "rule set";
+   (b) data-driven definitions of ships, enemies, waves and modes (files instead of constants), which also makes
+   the game itself easier to balance;
+   (c) a `mods/` folder whose files override or add models, textures, sounds and definitions (the engine's asset
+   roots already support this);
+   (d) Steam Workshop (Horizon 4). Modded games are marked like "CUSTOM TUNING" and get their own score tables.
+9. **Multiplayer.** First **co-op on a listen server** (one player hosts, 2–4 players, LAN or direct IP): shared
+   arena, shared waves, shared or separate lives. The engine's `engine.net` is built exactly for this (UDP,
+   replication, client prediction, lag compensation, encryption). Then **versus** modes (deathmatch, "last ship
+   flying", race for resources) once co-op is solid. Online play across the internet without port forwarding needs
+   NAT traversal or a relay: Steam Networking (Horizon 4), or an engine request. Every multiplayer feature gets a
+   headless test with a server and clients in one process.
+
+### Horizon 4: release on Steam (target for 1.0)
+10. **Steam release.** Optional `steam` module (the game must still build and run without Steam, e.g. for itch.io
+    and CI): Steamworks through a Java binding, achievements, leaderboards per mode and difficulty, cloud saves,
+    rich presence, invites and networking for co-op, Workshop for mods. Product work: Steam Deck verified (gamepad
+    everywhere, readable at 800p, Linux build), store page, capsule art, trailer, price, Early Access or not,
+    localization (at least English and German), signed macOS/Windows builds.
+    Questions to settle early, before any money is spent:
+    - **Name and look:** "Asteroids" is a trademark; a store name without it (keeping the gameplay) lowers the risk.
+    - **AI disclosure:** Steam asks how AI was used in making a game; the answer and the name "AISlop" should fit
+      together on purpose.
+    - Is Steam a general engine capability (an `engine-request` for a platform-services kit) or game-only code?
+
+## Proposed changes to players and non-goals (if the long-term goals are accepted)
+- Players gain: **co-op friends** (Horizon 3), **progression players** who like runs and unlocks (Horizon 2), and
+  **modders** (Horizon 3).
+- Non-goals "Asset files" and "Online multiplayer (for now)" are replaced by the ones below.
+
 ## Non-goals
-- Asset files (everything stays generated in code).
-- Online multiplayer (for now).
 - Engine code inside the game: general needs go to the engine as requests.
+- Asset files before Horizon 3 (until then, everything stays generated in code).
+- Online multiplayer before Horizon 3; competitive/ranked netcode at any time (the engine targets co-op).
+- Code mods (jars, scripts): user content is data only.
+- Pay-to-win, microtransactions, loot boxes; Classic mode never depends on unlocks.
