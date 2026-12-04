@@ -37,7 +37,30 @@ public sealed interface GameEvent {
   record BossLeft() implements GameEvent {
   }
 
-  record ShipDestroyed(Vector3f position) implements GameEvent {
+  /** The ship was lost, here, to {@code cause}. */
+  record ShipDestroyed(Vector3f position, Cause cause) implements GameEvent {
+  }
+
+  /** What destroyed the ship, with how to tell the player ("SHIP LOST: " + text, upper case on the HUD). */
+  enum Cause {
+    ROCK("hit by a rock"), ENEMY_SHOT("shot by the enemy ship"), ENEMY_SHIP("rammed the enemy ship"),
+    SCOUT_SHOT("shot by the scout"), SCOUT("rammed the scout");
+
+    public final String text;
+
+    Cause(String text) {
+      this.text = text;
+    }
+
+    /** The shot of an enemy ship of this kind. */
+    public static Cause shotBy(Boss.Kind kind) {
+      return kind == Boss.Kind.SCOUT ? SCOUT_SHOT : ENEMY_SHOT;
+    }
+
+    /** Flying into an enemy ship of this kind. */
+    public static Cause rammed(Boss.Kind kind) {
+      return kind == Boss.Kind.SCOUT ? SCOUT : ENEMY_SHIP;
+    }
   }
 
   record ShipRespawned() implements GameEvent {

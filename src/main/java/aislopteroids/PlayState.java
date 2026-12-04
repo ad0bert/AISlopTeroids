@@ -49,6 +49,8 @@ final class PlayState extends LevelState {
 
   private String message = "";
   private float messageUntil;
+  /** What destroyed the last ship lost, for the game-over screen. */
+  private GameEvent.Cause lostTo;
   private float flash;
   private float warpFlash;
   /** Where the player looks and fires: the ship's turn. In the first-person views it is the camera's too. */
@@ -293,12 +295,13 @@ final class PlayState extends LevelState {
       case GameEvent.Hyperspace h -> this.warpFlash = 1f;
       case GameEvent.ShipDestroyed s -> {
         this.flash = 0.5f; // less than before: now the explosion is there to see
+        this.lostTo = s.cause();
         if (this.world.lives() > 0) {
-          say("SHIP LOST", this.world.tuning().respawnDelay);
+          say(shipLost(s.cause()), this.world.tuning().respawnDelay);
         }
       }
       case GameEvent.GameOver g -> engine.states().push(new GameOverState(this.game, this, g.score(),
-          this.world.wave(), this.difficulty, this.custom));
+          this.world.wave(), this.difficulty, this.custom, this.lostTo));
       default -> {
       }
       }
@@ -393,6 +396,11 @@ final class PlayState extends LevelState {
   static Quaternionf aim(Vector3f direction, Vector3f up) {
     // the view rotation turns the direction to -z; the camera's own rotation is its inverse
     return new Quaternionf().lookAlong(new Vector3f(direction).normalize(), up).conjugate();
+  }
+
+  /** The message while the next ship comes, e.g. "SHIP LOST: HIT BY A ROCK". */
+  static String shipLost(GameEvent.Cause cause) {
+    return "SHIP LOST: " + cause.text.toUpperCase(java.util.Locale.ROOT);
   }
 
   private void say(String text, float seconds) {

@@ -517,4 +517,69 @@ class WorldTest {
     assertEquals(6, w.asteroids().size());
     assertNull(w.boss());
   }
+
+  // ----- what destroyed the ship
+
+  /** Runs until the ship is lost (at most {@code seconds}) and returns what destroyed it, or null. */
+  private static GameEvent.Cause lostTo(World w, float seconds) {
+    for (float t = 0f; t < seconds; t += DT) {
+      w.step(DT, Controls.NONE);
+      for (GameEvent e : w.drainEvents()) {
+        if (e instanceof GameEvent.ShipDestroyed d) {
+          return d.cause();
+        }
+      }
+    }
+    return null;
+  }
+
+  /** An empty world, as {@link #empty()}, with enemies that aim true and this kind of enemy 20 ahead, still. */
+  private static World facing(Boss.Kind kind) {
+    final var t = new Tuning();
+    t.enemyAimErrorDegrees = 0f;
+    t.scoutAimErrorDegrees = 0f;
+    final var w = World.newGame(1L, t);
+    w.clearAsteroids();
+    w.ship().invulnerable = 0f;
+    final var b = w.summon(kind);
+    b.position.set(0f, 0f, -20f);
+    b.velocity.zero();
+    b.turnTimer = 100f;
+    w.drainEvents();
+    return w;
+  }
+
+  @Test
+  void aRockThatHitsTheShipIsNamedAsTheCause() {
+    final var w = empty();
+    w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(0f, 0f, -3f), new Vector3f(0f, 0f, 10f));
+    assertEquals(GameEvent.Cause.ROCK, lostTo(w, 1f));
+  }
+
+  @Test
+  void anEnemyShotThatHitsTheShipIsNamedAsTheCause() {
+    final var w = facing(Boss.Kind.BIG);
+    assertEquals(GameEvent.Cause.ENEMY_SHOT, lostTo(w, T.enemyFireInterval + 1.5f));
+    assertNotNull(w.boss(), "the shot, not the ship itself");
+  }
+
+  @Test
+  void rammingTheEnemyShipIsNamedAsTheCause() {
+    final var w = facing(Boss.Kind.BIG);
+    w.boss().position.set(0f, 0f, -2f);
+    assertEquals(GameEvent.Cause.ENEMY_SHIP, lostTo(w, DT));
+  }
+
+  @Test
+  void aScoutShotThatHitsTheShipIsNamedAsTheCause() {
+    final var w = facing(Boss.Kind.SCOUT);
+    assertEquals(GameEvent.Cause.SCOUT_SHOT, lostTo(w, T.scoutFireInterval + 1.5f));
+  }
+
+  @Test
+  void rammingTheScoutIsNamedAsTheCause() {
+    final var w = facing(Boss.Kind.SCOUT);
+    w.boss().position.set(0f, 0f, -2f);
+    assertEquals(GameEvent.Cause.SCOUT, lostTo(w, DT));
+  }
 }
