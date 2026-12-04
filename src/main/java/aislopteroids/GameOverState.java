@@ -1,12 +1,13 @@
 package aislopteroids;
 
 import aislopteroids.model.Difficulty;
+import aislopteroids.model.GameEvent;
 import engine.core.Engine;
 import engine.core.GameState;
 import engine.render.UiCanvas;
 
 /**
- * Over the finished game (whose rocks keep drifting): the score, and the difficulty's table of the ten best. A score
+ * Over the finished game (whose rocks keep drifting): the score, what destroyed the last ship, and the difficulty's table of the ten best. A score
  * that makes the table first asks for a name (typed, Enter to save; the last name is offered). Then Enter or a click
  * plays again, and Q goes back to the title screen.
  */
@@ -17,6 +18,8 @@ final class GameOverState implements GameState {
   private final int wave;
   private final Difficulty difficulty;
   private final boolean custom;
+  /** What destroyed the last ship, or null if not known. */
+  private final GameEvent.Cause lostTo;
   private Clicks clicks;
   private float time;
   private HighScores table;
@@ -27,13 +30,20 @@ final class GameOverState implements GameState {
   private int rank = -1;
   private float savedAt = -10f;
 
-  GameOverState(AISlopTeroidsGame game, PlayState play, int score, int wave, Difficulty difficulty, boolean custom) {
+  GameOverState(AISlopTeroidsGame game, PlayState play, int score, int wave, Difficulty difficulty, boolean custom,
+      GameEvent.Cause lostTo) {
     this.game = game;
     this.play = play;
     this.score = score;
     this.wave = wave;
     this.difficulty = difficulty;
     this.custom = custom;
+    this.lostTo = lostTo;
+  }
+
+  /** The line under the score, e.g. "Last ship: hit by a rock". */
+  static String lastShip(GameEvent.Cause cause) {
+    return "Last ship: " + cause.text;
   }
 
   @Override
@@ -95,7 +105,12 @@ final class GameOverState implements GameState {
     y += Hud.lineHeight(ui, 3.2f) + 6f;
     Hud.centered(ui, "Score  " + this.score + "      wave " + this.wave + "      " + this.difficulty.label, width, y,
         1.6f, 1f, 1f, 1f, 1f);
-    y += Hud.lineHeight(ui, 1.6f) + 22f;
+    y += Hud.lineHeight(ui, 1.6f) + 6f;
+    if (this.lostTo != null) {
+      Hud.centered(ui, lastShip(this.lostTo), width, y, 1.2f, 1f, 0.75f, 0.6f, 1f);
+      y += Hud.lineHeight(ui, 1.2f);
+    }
+    y += 16f;
     final float blink = 0.6f + 0.4f * (float) Math.sin(this.time * 4f);
 
     if (this.naming) {

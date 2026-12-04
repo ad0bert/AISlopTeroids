@@ -247,7 +247,7 @@ public final class World {
       s.fireCooldown = this.t.fireInterval;
       s.battery -= 1f;
       final var aim = this.tmp.set(c.aim()).normalize();
-      final var b = new Bullet(false);
+      final var b = new Bullet(null);
       b.position.set(s.position).fma(SHIP_RADIUS + 0.5f, aim);
       b.velocity.set(aim).mul(this.t.bulletSpeed).add(s.velocity);
       b.timeLeft = this.t.bulletTime;
@@ -309,7 +309,7 @@ public final class World {
         final float spread = (float) Math.tan(Math.toRadians(error));
         aim.fma(spread * this.random.nextFloat(), off.normalize()).normalize();
       }
-      final var shot = new Bullet(true);
+      final var shot = new Bullet(b.kind);
       shot.position.set(b.position).fma(b.radius() + 0.5f, aim);
       shot.velocity.set(aim).mul(this.t.enemyBulletSpeed);
       shot.timeLeft = this.t.enemyBulletTime;
@@ -424,7 +424,7 @@ public final class World {
       if (b.fromBoss) {
         if (this.ship != null && this.ship.canBeHit()
             && touches(b.position, BULLET_RADIUS, this.ship.position, SHIP_RADIUS)) {
-          destroyShip();
+          destroyShip(GameEvent.Cause.shotBy(b.shooter));
           used = true;
         }
       } else {
@@ -446,11 +446,12 @@ public final class World {
       final var rock = asteroidAt(this.ship.position, SHIP_RADIUS);
       if (rock != null) {
         breakAsteroid(rock, true);
-        destroyShip();
+        destroyShip(GameEvent.Cause.ROCK);
       } else if (this.boss != null
           && touches(this.ship.position, SHIP_RADIUS, this.boss.position, this.boss.radius())) {
+        final var rammed = GameEvent.Cause.rammed(this.boss.kind);
         bossDestroyed();
-        destroyShip();
+        destroyShip(rammed);
       }
     }
   }
@@ -591,13 +592,13 @@ public final class World {
     this.events.add(new GameEvent.BossAppeared(new Vector3f(b.position), kind));
   }
 
-  private void destroyShip() {
+  private void destroyShip(GameEvent.Cause cause) {
     final var s = this.ship;
     s.alive = false;
     s.respawnIn = this.t.respawnDelay;
     s.velocity.zero();
     this.lives--;
-    this.events.add(new GameEvent.ShipDestroyed(new Vector3f(s.position)));
+    this.events.add(new GameEvent.ShipDestroyed(new Vector3f(s.position), cause));
     if (this.lives <= 0) {
       this.gameOver = true;
       this.events.add(new GameEvent.GameOver(this.score));
