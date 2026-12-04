@@ -1,7 +1,9 @@
 # Product goal (DRAFT, Peter: please edit)
 
-> The Product Owner agent plans against this file. The vision, players and non-goals are yours to set;
-> the agents may only propose changes. Drafted from README.md.
+> The Product Owner agent plans against this file. The vision, players, success criteria, non-goals and long-term
+> goals are Peter's; the agents may only propose changes to them. The PO keeps "Current focus" moving itself: when
+> it is reached, the PO opens a pull request that moves the next long-term goals into it (skill
+> `.claude/skills/update-current-focus`); merging it accepts the new focus. Drafted from README.md.
 
 ## Vision
 AISlopTeroids is the classic Asteroids reimagined as a fast, readable 3D first-person game in a wrap-around cube of
@@ -13,8 +15,8 @@ space: easy to pick up, hard to master, and good-looking with everything generat
 
 ## Current focus (next releases)
 - [ ] Polish and fairness of what exists (readability of threats, difficulty curve, feedback when hit)
-- [ ] Use new engine features as they are released; report engine gaps the game runs into
-- [ ] Keep `mvn verify` and the smoke runs green on every PR
+- Use new engine features as they are released; report engine gaps the game runs into (standing)
+- Keep `mvn verify` and the smoke runs green on every PR (standing)
 
 ## Success criteria
 - Every change is covered by tests or a smoke run with a screenshot, and described for players.
@@ -24,8 +26,9 @@ space: easy to pick up, hard to master, and good-looking with everything generat
 ## Long-term goals (PROPOSAL, Peter: accept, cut or reorder)
 
 > Where the game should be in a year or two. These are horizons, not tickets: the PO only writes tickets from
-> "Current focus". Peter moves a goal up into the current focus when its time has come. Each goal says what it builds
-> on, so the order matters more than the dates.
+> "Current focus". When the focus is reached, the PO proposes the next goals from this list, in this order, as the
+> new focus (a pull request Peter merges) and marks goals (in focus) and (done). Peter reorders or cuts goals here.
+> Each goal says what it builds on, so the order matters more than the dates.
 
 North star: **AISlopTeroids 1.0 on Steam**: a polished arcade game with a short-run progression loop, co-op with
 friends, achievements and leaderboards, and room for players' own content.

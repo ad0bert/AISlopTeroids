@@ -2,6 +2,7 @@
 
 | Field | Value |
 |---|---|
+| Focus | the "Current focus" item it serves, e.g. "Enemy variety: miner and swarm (goal 1)", or none |
 | Area | gameplay / graphics / sound / UI / options / tuning / build / docs |
 | Needs engine change | no / yes: <link to the engine issue> |
 | Source | PO / QA on #<pr> / #<community issue> |
