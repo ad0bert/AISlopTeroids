@@ -92,8 +92,9 @@ The numbers below are for Normal.
   get brackets too while they are on screen, fainter as they fade; the arrow shows only while no copy of it is on
   screen, and points to the nearest one. The enemy ship is marked the same way. A rock or an enemy shot that will hit
   you within 1.5 seconds if nothing changes course gets a red bracket, or a red arrow at the edge of the screen when
-  it's out of view, labelled with the seconds left; it is red on the radar too (enemy shots show on the radar only
-  then), and a short double beep sounds when a new one comes (at most once a second). There's no warning while your
+  it's out of view, labelled with the seconds left (a rock that is one of the last three then shows only this red
+  marker); on the radar it is red with a square ring around it (enemy shots show on the radar only then), and a short
+  double beep sounds when a new one comes (at most once a second). There's no warning while your
   ship is shielded.
 - **Wrap-around:** the arena is a cube 240 m across, and it wraps around: what leaves on one side comes back on the
   other. You see through its walls: everything is drawn where it is nearest to you and again at its copies beyond the walls, up to about 250 m away,

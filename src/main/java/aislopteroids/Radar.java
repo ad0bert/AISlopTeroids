@@ -27,6 +27,9 @@ final class Radar {
   record Blip(float x, float y, float height) {
   }
 
+  /** The colour of threats, as their markers on screen. */
+  static final float[] THREAT = { 1f, 0.12f, 0.1f };
+
   private Radar() {
   }
 
@@ -66,18 +69,18 @@ final class Radar {
       danger.add(t.source());
     }
     for (Asteroid a : world.asteroids()) {
-      final var b = project(world.delta(ship, a.position, delta), view, range);
-      final float size = a.size == Asteroid.Size.BIG ? 4f : 3f;
-      if (danger.contains(a)) {
-        blip(ui, cx, cy, r, b, size + 1f, 1f, 0.12f, 0.1f);
-      } else {
-        blip(ui, cx, cy, r, b, size, 0.8f, 0.78f, 0.72f);
+      if (!danger.contains(a)) {
+        blip(ui, cx, cy, r, project(world.delta(ship, a.position, delta), view, range),
+            a.size == Asteroid.Size.BIG ? 4f : 3f, 0.8f, 0.78f, 0.72f);
       }
     }
+    // threats where the copy on course to hit is (through a wall it can be another than the nearest one), with a ring
+    // around them so they cannot be taken for the enemy ship's red blip
     for (Threat t : threats) {
-      if (t.isShot()) {
-        blip(ui, cx, cy, r, project(world.delta(ship, t.shot().position, delta), view, range), 3f, 1f, 0.12f, 0.1f);
-      }
+      final float size = t.isShot() ? 3f : t.rock().size == Asteroid.Size.BIG ? 5f : 4f;
+      final var b = project(t.offset(), view, range);
+      blip(ui, cx, cy, r, b, size, THREAT[0], THREAT[1], THREAT[2]);
+      ring(ui, cx + b.x() * r, cy - b.y() * r - b.height() * r * 0.5f, size + 6f, THREAT[0], THREAT[1], THREAT[2]);
     }
     final var boss = world.boss();
     if (boss != null) {
@@ -88,6 +91,15 @@ final class Radar {
         blip(ui, cx, cy, r, b, 5f, 1f, 0.3f, 0.25f);
       }
     }
+  }
+
+  /** A hollow square {@code size} pixels wide around a point. */
+  private static void ring(UiCanvas ui, float x, float y, float size, float red, float green, float blue) {
+    final float h = size / 2f;
+    ui.drawRect(x - h, y - h, size, 1f, red, green, blue, 0.9f);
+    ui.drawRect(x - h, y + h - 1f, size, 1f, red, green, blue, 0.9f);
+    ui.drawRect(x - h, y - h, 1f, size, red, green, blue, 0.9f);
+    ui.drawRect(x + h - 1f, y - h, 1f, size, red, green, blue, 0.9f);
   }
 
   private static void blip(UiCanvas ui, float cx, float cy, float r, Blip b, float size, float red, float green,

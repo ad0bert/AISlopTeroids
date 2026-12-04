@@ -88,7 +88,7 @@ final class PlayState extends LevelState {
   private List<Threat> threats = List.of();
   private final ThreatWarning warning = new ThreatWarning();
   /** The colour of the warning markers. */
-  private static final float[] THREAT_RED = { 1f, 0.12f, 0.1f };
+  private static final float[] THREAT_RED = Radar.THREAT;
 
   private final Vector3f forward = new Vector3f();
   private final Vector3f thrust = new Vector3f();
@@ -357,6 +357,9 @@ final class PlayState extends LevelState {
     if (rocks.size() < MARK_ROCKS_BELOW) {
       final var toRock = new Vector3f();
       for (var rock : rocks) {
+        if (isThreat(rock)) {
+          continue; // its red threat marker below says more; two labels on top of each other cannot be read
+        }
         this.world.delta(eye, rock.position, toRock);
         mark(ui, width, height, toRock, eye, 2f * rock.radius(), view, fov, "ROCK", 0.85f, 0.85f, 0.9f);
       }
@@ -383,6 +386,15 @@ final class PlayState extends LevelState {
     if (this.game.options().radar) {
       Radar.draw(ui, width, height, this.world, shipAt, view, this.threats);
     }
+  }
+
+  private boolean isThreat(Object source) {
+    for (var threat : this.threats) {
+      if (threat.source() == source) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
