@@ -21,7 +21,7 @@ import org.joml.Vector3f;
  * every wave; from a later wave on, it may be a scout instead: small, quick, one hit, and it may swerve out of a shot's
  * way.</li>
  * <li>Touching an asteroid or the enemy, or being hit by its bullet, costs a life; the ship comes back in the middle
- * after a moment. Every ship, the first one too, is shielded for a few seconds. Every so many points bring an extra
+ * after a moment, once no rock or enemy ship is near it (or after a longer while anyway). Every ship, the first one too, is shielded for a few seconds. Every so many points bring an extra
  * ship.</li>
  * <li>Hyperspace jumps the ship to a random place in the arena, as a last resort: it might be a worse one.</li>
  * <li>When no asteroids are left, the next wave starts with one more big asteroid. It also starts when the wave
@@ -147,6 +147,11 @@ public final class World {
     return this.waveTimer;
   }
 
+  /** Whether the next ship is due but waits for the middle to clear (at most {@code ship.respawnMaxWait}). */
+  public boolean waitingForSpace() {
+    return this.ship != null && !this.ship.alive && !this.gameOver && this.ship.respawnIn <= 0f;
+  }
+
   public boolean isGameOver() {
     return this.gameOver;
   }
@@ -190,7 +195,8 @@ public final class World {
     s.hyperspaceCooldown = Math.max(0f, s.hyperspaceCooldown - dt);
     if (!s.alive) {
       s.respawnIn -= dt;
-      if (s.respawnIn <= 0f) {
+      // the delay is over: wait for a clear middle, but not for ever
+      if (s.respawnIn <= 0f && (middleIsClear() || s.respawnIn <= -this.t.respawnMaxWait)) {
         s.alive = true;
         s.position.zero();
         s.velocity.zero();
@@ -248,6 +254,17 @@ public final class World {
       this.bullets.add(b);
       this.events.add(new GameEvent.Shot(new Vector3f(b.position)));
     }
+  }
+
+  /** No rock and no enemy ship with its surface within {@code rocks.safeDistance} of the arena's centre. */
+  private boolean middleIsClear() {
+    final var centre = this.tmp.zero();
+    for (Asteroid a : this.asteroids) {
+      if (distance(centre, a.position) - a.radius() < this.t.safeDistance) {
+        return false;
+      }
+    }
+    return this.boss == null || distance(centre, this.boss.position) - this.boss.radius() >= this.t.safeDistance;
   }
 
   private void stepBoss(float dt) {

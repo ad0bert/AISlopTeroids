@@ -482,6 +482,8 @@ final class PlayState extends LevelState {
     if (this.time < this.messageUntil) {
       final float fade = Math.min(1f, (this.messageUntil - this.time) * 2f);
       Hud.centered(ui, this.message, width, height * 0.28f, 2.2f, 1f, 0.9f, 0.5f, fade);
+    } else if (this.world.waitingForSpace()) {
+      Hud.centered(ui, "WAITING FOR A CLEAR SPACE", width, height * 0.28f, 2.2f, 1f, 0.9f, 0.5f, 1f);
     }
   }
 }
