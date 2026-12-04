@@ -1,10 +1,15 @@
 package aislopteroids;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import aislopteroids.model.Asteroid;
 import aislopteroids.model.Boss;
+import aislopteroids.model.Threat;
 import aislopteroids.model.World;
 import engine.render.UiCanvas;
 
@@ -12,6 +17,7 @@ import engine.render.UiCanvas;
  * A round radar in the corner of the screen: what is around the ship, seen from above with the view direction pointing
  * up. A line from each blip shows whether the thing is above (line up) or below (line down) the ship's plane. Covers the
  * whole arena, whatever its size (the farthest point of the wrap-around cube is {@code sqrt(3)} half-sizes away).
+ * Rocks and enemy shots about to hit the ship (threats) are red; other shots are not shown.
  */
 final class Radar {
   /** How far the radar reaches, in arena half-sizes: the farthest point of the cube is sqrt(3) of them away. */
@@ -37,7 +43,8 @@ final class Radar {
     return new Blip(x, y, Math.max(-1f, Math.min(1f, local.y)));
   }
 
-  static void draw(UiCanvas ui, int width, int height, World world, Vector3f ship, Quaternionf view) {
+  static void draw(UiCanvas ui, int width, int height, World world, Vector3f ship, Quaternionf view,
+      List<Threat> threats) {
     final float r = Math.min(width, height) * 0.13f;
     final float cx = width - r - 22f;
     final float cy = height - r - 22f;
@@ -54,10 +61,23 @@ final class Radar {
 
     final var delta = new Vector3f();
     final float range = world.arena() * RANGE_IN_ARENAS;
+    final Set<Object> danger = new HashSet<>();
+    for (Threat t : threats) {
+      danger.add(t.source());
+    }
     for (Asteroid a : world.asteroids()) {
       final var b = project(world.delta(ship, a.position, delta), view, range);
-      final boolean big = a.size == Asteroid.Size.BIG;
-      blip(ui, cx, cy, r, b, big ? 4f : 3f, 0.8f, 0.78f, 0.72f);
+      final float size = a.size == Asteroid.Size.BIG ? 4f : 3f;
+      if (danger.contains(a)) {
+        blip(ui, cx, cy, r, b, size + 1f, 1f, 0.12f, 0.1f);
+      } else {
+        blip(ui, cx, cy, r, b, size, 0.8f, 0.78f, 0.72f);
+      }
+    }
+    for (Threat t : threats) {
+      if (t.isShot()) {
+        blip(ui, cx, cy, r, project(world.delta(ship, t.shot().position, delta), view, range), 3f, 1f, 0.12f, 0.1f);
+      }
     }
     final var boss = world.boss();
     if (boss != null) {

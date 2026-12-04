@@ -90,7 +90,11 @@ The numbers below are for Normal.
   with your view pointing up. A line from each blip shows whether it is above or below you. When only three rocks are
   left, each gets a marker on screen, or an arrow at the edge when it's behind you. Its copies beyond the arena's walls
   get brackets too while they are on screen, fainter as they fade; the arrow shows only while no copy of it is on
-  screen, and points to the nearest one. The enemy ship is marked the same way.
+  screen, and points to the nearest one. The enemy ship is marked the same way. A rock or an enemy shot that will hit
+  you within 1.5 seconds if nothing changes course gets a red bracket, or a red arrow at the edge of the screen when
+  it's out of view, labelled with the seconds left; it is red on the radar too (enemy shots show on the radar only
+  then), and a short double beep sounds when a new one comes (at most once a second). There's no warning while your
+  ship is shielded.
 - **Wrap-around:** the arena is a cube 240 m across, and it wraps around: what leaves on one side comes back on the
   other. You see through its walls: everything is drawn where it is nearest to you and again at its copies beyond the walls, up to about 250 m away,
   fading out from 210 m (just past the arena's farthest corner, so the nearest copy of anything is always solid). So
@@ -166,7 +170,7 @@ tagging. Actions → release → Run workflow, with a tag, publishes an existing
 | `ShipArt` | The ships' parts, turned on a lathe from profiles (the enemies' hulls, rim band, domes, engine plate, the player's fuselage), and the space around everything as a sky image (a sun, a planet's blue shine, a faint nebula) for the polished hulls to reflect. Also the hulls' wear (plates, rivets, grime, scratches) and the torn pieces of hull a ship blows up into (with `Blast` for its fire and `Flash` for its light). |
 | `CockpitArt`, `GlassDisplay` | The cockpit seen from inside: the glass canopy (an ellipsoid), the arch of its frame, the dashboard and the glowing lines along them; and the readouts lit on its glass (seven-segment speed, the hyperspace bar, the ring round the crosshair). |
 | `Art`, `Sounds` | Meshes, materials and synthesized sounds (effects and seamless ambience loops), made once at start-up. |
-| `Hud`, `Radar` | Text, crosshair, on-screen markers for the enemy ship and the last rocks, score tables, and the radar. |
+| `Hud`, `Radar`, `ThreatWarning` | Text, crosshair, on-screen markers for the enemy ship, the last rocks and what is about to hit the ship (`World.threats`), score tables, the radar, and when to beep a warning. |
 | `HighScores` | The ten best games of each difficulty, kept in the scores file. |
 | `Quality` | The graphics quality levels: what each switches in the renderer, and how much of the bursts it keeps. |
 | `View` | The three views: the cockpit, no cockpit, and behind the ship. |

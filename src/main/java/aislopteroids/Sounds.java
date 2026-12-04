@@ -81,6 +81,27 @@ final class Sounds {
     return AudioData.mono(RATE, out);
   }
 
+  /** Two short, high pips: something is about to hit the ship. */
+  static AudioData warning() {
+    final float pip = 0.05f;
+    final float gap = 0.04f;
+    final int n = (int) (RATE * (2 * pip + gap));
+    final float[] out = new float[n];
+    for (int i = 0; i < n; i++) {
+      final float t = (float) i / RATE;
+      final float local = t < pip ? t : t - pip - gap;
+      if (local < 0f || local >= pip) {
+        continue; // the gap between the pips
+      }
+      final double phase = 2 * Math.PI * 1480 * t;
+      final float tone = (float) (Math.sin(phase) + 0.25 * Math.sin(3 * phase));
+      // soft edges on each pip, so it does not click
+      final float edge = Math.min(1f, Math.min(local, pip - local) / 0.006f);
+      out[i] = 0.3f * tone * edge;
+    }
+    return AudioData.mono(RATE, out);
+  }
+
   /** Two alternating tones: the boss has arrived. */
   static AudioData alarm() {
     final int n = (int) (RATE * 0.9f);

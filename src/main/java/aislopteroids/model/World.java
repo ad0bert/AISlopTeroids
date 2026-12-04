@@ -644,6 +644,92 @@ public final class World {
     }
   }
 
+  // ----- what is about to hit the ship
+
+  /**
+   * The rocks and enemy shots that will touch the ship within {@code seconds} if everything keeps its current velocity
+   * (bounces are not foreseen), the soonest first. Wrap-around counts: something may come through the arena's walls,
+   * also when its nearest copy is not the one on course. Shots count only while they last. Empty while there is no ship
+   * or it is gone; whether it is shielded is up to the caller.
+   */
+  public List<Threat> threats(float seconds) {
+    final List<Threat> out = new ArrayList<>();
+    if (this.ship == null || !this.ship.alive || this.gameOver || !(seconds > 0f)) {
+      return out;
+    }
+    final var offset = new Vector3f();
+    for (Asteroid a : this.asteroids) {
+      final float t = hitTime(a.position, a.velocity, a.radius(), seconds, offset);
+      if (t >= 0f) {
+        out.add(new Threat(a, null, new Vector3f(offset), t));
+      }
+    }
+    for (Bullet b : this.bullets) {
+      if (!b.fromBoss) {
+        continue;
+      }
+      final float t = hitTime(b.position, b.velocity, BULLET_RADIUS, Math.min(seconds, b.timeLeft), offset);
+      if (t >= 0f) {
+        out.add(new Threat(null, b, new Vector3f(offset), t));
+      }
+    }
+    out.sort((x, y) -> Float.compare(x.seconds(), y.seconds()));
+    return out;
+  }
+
+  /**
+   * When something at {@code position}, moving at {@code velocity}, first touches the ship within {@code within}
+   * seconds, trying its copies beyond the arena's walls too; -1 if it does not. {@code offset} gets the way from the
+   * ship to the copy that hits.
+   */
+  private float hitTime(Vector3f position, Vector3f velocity, float radius, float within, Vector3f offset) {
+    final var nearest = delta(this.ship.position, position, new Vector3f());
+    final var closing = new Vector3f(velocity).sub(this.ship.velocity);
+    final float reach = SHIP_RADIUS + radius;
+    final float far = reach + closing.length() * within; // copies further away than this cannot get here in time
+    final float span = 2f * arena();
+    final var p = new Vector3f();
+    float best = -1f;
+    for (int x = -1; x <= 1; x++) {
+      for (int y = -1; y <= 1; y++) {
+        for (int z = -1; z <= 1; z++) {
+          p.set(nearest).add(x * span, y * span, z * span);
+          if (p.lengthSquared() > far * far) {
+            continue;
+          }
+          final float t = contactTime(p, closing, reach, within);
+          if (t >= 0f && (best < 0f || t < best)) {
+            best = t;
+            offset.set(p);
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  /**
+   * When a point at {@code p} moving at {@code v} first comes within {@code reach} of the origin, by {@code within}; -1
+   * if it does not.
+   */
+  static float contactTime(Vector3f p, Vector3f v, float reach, float within) {
+    final float c = p.lengthSquared() - reach * reach;
+    if (c <= 0f) {
+      return 0f; // touching already
+    }
+    final float b = p.dot(v);
+    final float a = v.lengthSquared();
+    if (b >= 0f || a < 1e-8f) {
+      return -1f; // standing still or moving away
+    }
+    final float disc = b * b - a * c;
+    if (disc < 0f) {
+      return -1f; // passes by
+    }
+    final float t = (-b - (float) Math.sqrt(disc)) / a;
+    return t <= within ? t : -1f;
+  }
+
   private Vector3f randomDirection(Vector3f dest) {
     // uniform on the sphere
     final float z = between(-1f, 1f);

@@ -134,6 +134,7 @@ final class Art {
   final AudioClip rockBump;
   final AudioClip empty;
   final AudioClip alarm;
+  final AudioClip warning;
   final AudioClip chime;
   final AudioClip extraLife;
   final AudioClip warp;
@@ -202,6 +203,7 @@ final class Art {
     this.rockBump = res.sound("gen:rock-bump", Sounds.knock());
     this.empty = res.sound("gen:empty", Sounds.empty());
     this.alarm = res.sound("gen:alarm", Sounds.alarm());
+    this.warning = res.sound("gen:warning", Sounds.warning());
     this.chime = res.sound("gen:chime", Sounds.chime());
     this.extraLife = res.sound("gen:extra-life", Sounds.extraLife());
     this.warp = res.sound("gen:warp", Sounds.warp());

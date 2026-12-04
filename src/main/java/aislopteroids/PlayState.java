@@ -12,7 +12,9 @@ import aislopteroids.model.Boss;
 import aislopteroids.model.Controls;
 import aislopteroids.model.Difficulty;
 import aislopteroids.model.GameEvent;
+import aislopteroids.model.Threat;
 import aislopteroids.model.World;
+import engine.audio.AudioBus;
 import engine.audio.AudioSource;
 import engine.core.Engine;
 import engine.core.LevelState;
@@ -82,6 +84,11 @@ final class PlayState extends LevelState {
   /** Ambience that follows the game: the engine (by speed) and a throb while an enemy ship is about. */
   private AudioSource hum;
   private AudioSource danger;
+  /** Rocks and enemy shots about to hit the ship (none while it is shielded or gone), and when to beep for them. */
+  private List<Threat> threats = List.of();
+  private final ThreatWarning warning = new ThreatWarning();
+  /** The colour of the warning markers. */
+  private static final float[] THREAT_RED = { 1f, 0.12f, 0.1f };
 
   private final Vector3f forward = new Vector3f();
   private final Vector3f thrust = new Vector3f();
@@ -282,6 +289,7 @@ final class PlayState extends LevelState {
     this.flash = Math.max(0f, this.flash - dt * 1.5f);
     this.warpFlash = Math.max(0f, this.warpFlash - dt * 2f);
     followAmbience(dt);
+    warn(engine);
     for (GameEvent e : events) {
       switch (e) {
       case GameEvent.WaveStarted w -> say("WAVE " + w.wave(), 2.5f);
@@ -325,9 +333,22 @@ final class PlayState extends LevelState {
   }
 
   /**
-   * The ship's own displays: markers for the enemy ship and the last rocks, and the radar. While the ship is gone the
-   * view is the pulled-back camera's, so they are not drawn. The markers are placed as seen from the camera
-   * ({@code eye}, behind the ship in the view from behind it), the radar is the ship's.
+   * Looks for rocks and enemy shots about to hit the ship ({@code ship.warningTime} ahead), and beeps when a new one
+   * shows up. A shielded ship cannot be hit: no warning then.
+   */
+  private void warn(Engine engine) {
+    final float ahead = this.world.tuning().shipWarningTime;
+    final boolean exposed = this.world.ship().canBeHit() && !this.world.isGameOver();
+    this.threats = exposed && ahead > 0f ? this.world.threats(ahead) : List.of();
+    if (this.warning.update(this.threats, this.time)) {
+      engine.audio().play2D(this.game.art().warning, 0.6f, AudioBus.EFFECTS);
+    }
+  }
+
+  /**
+   * The ship's own displays: markers for the enemy ship, the last rocks and what is about to hit, and the radar. While
+   * the ship is gone the view is the pulled-back camera's, so they are not drawn. The markers are placed as seen from
+   * the camera ({@code eye}, behind the ship in the view from behind it), the radar is the ship's.
    */
   private void shipHud(UiCanvas ui, int width, int height, Vector3f shipAt, Vector3f eye) {
     final var view = this.camera.transform().rotation();
@@ -350,8 +371,17 @@ final class PlayState extends LevelState {
       final float b = scout ? 0.15f : 0.25f;
       mark(ui, width, height, toBoss, eye, boss.kind.radius * 1.5f, view, fov, name, r, g, b);
     }
+    // what is about to hit: a red bracket on screen, else a red arrow at the edge pointing its way
+    for (var threat : this.threats) {
+      final var to = new Vector3f(shipAt).add(threat.offset()).sub(eye);
+      final var label = String.format(Locale.ROOT, "%s %.1f s", threat.isShot() ? "SHOT" : "ROCK", threat.seconds());
+      final float[] c = THREAT_RED;
+      if (!Hud.brackets(ui, width, height, to, view, fov, label, c[0], c[1], c[2], 1f)) {
+        Hud.arrow(ui, width, height, to, view, label, c[0], c[1], c[2]);
+      }
+    }
     if (this.game.options().radar) {
-      Radar.draw(ui, width, height, this.world, shipAt, view);
+      Radar.draw(ui, width, height, this.world, shipAt, view, this.threats);
     }
   }
 

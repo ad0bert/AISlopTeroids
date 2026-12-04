@@ -313,6 +313,70 @@ class WorldTest {
   }
 
   @Test
+  void aRockFlyingStraightAtTheShipIsAThreatAndOneFlyingPastIsNot() {
+    final var w = empty();
+    final var rock = w.addAsteroid(Asteroid.Size.BIG, new Vector3f(0f, 0f, -20f), new Vector3f(0f, 0f, 15f));
+    final var threats = w.threats(2f);
+    assertEquals(1, threats.size());
+    assertEquals(rock, threats.get(0).rock());
+    assertFalse(threats.get(0).isShot());
+    final float touch = (20f - World.BIG_RADIUS - World.SHIP_RADIUS) / 15f;
+    assertEquals(touch, threats.get(0).seconds(), 1e-3f);
+    assertTrue(w.threats(touch - 0.05f).isEmpty(), "not yet within a shorter time");
+
+    final var past = empty();
+    past.addAsteroid(Asteroid.Size.BIG, new Vector3f(10f, 0f, -20f), new Vector3f(0f, 0f, 15f));
+    assertTrue(past.threats(2f).isEmpty(), "10 m to the side it flies past");
+
+    // the ship's own motion counts: flying into a rock that stands still
+    final var into = empty();
+    into.addAsteroid(Asteroid.Size.SMALL, new Vector3f(0f, 0f, -20f), new Vector3f());
+    assertTrue(into.threats(2f).isEmpty());
+    into.ship().velocity.set(0f, 0f, -15f);
+    assertEquals(1, into.threats(2f).size());
+
+    // no ship to hit, no threats
+    w.ship().alive = false;
+    assertTrue(w.threats(2f).isEmpty());
+  }
+
+  @Test
+  void aRockComingThroughTheArenasWallIsAThreat() {
+    // the ship near one wall, the rock near the opposite one, flying out through it: it comes in behind the ship
+    final var w = empty();
+    w.ship().position.set(0f, 0f, T.arena - 5f);
+    w.addAsteroid(Asteroid.Size.BIG, new Vector3f(0f, 0f, -T.arena + 5f), new Vector3f(0f, 0f, -15f));
+    assertEquals(1, w.threats(2f).size());
+
+    // a fast rock whose nearest copy flies away, while the copy beyond the other wall comes straight at the ship
+    final var far = empty();
+    far.addAsteroid(Asteroid.Size.BIG, new Vector3f(T.arena - 2f, 0f, 0f), new Vector3f(60f, 0f, 0f));
+    final var threats = far.threats(2.5f);
+    assertEquals(1, threats.size());
+    assertEquals(-T.arena - 2f, threats.get(0).offset().x, 1e-3f, "the copy on the other side, not the nearest");
+    assertEquals((T.arena + 2f - World.BIG_RADIUS - World.SHIP_RADIUS) / 60f, threats.get(0).seconds(), 1e-3f);
+  }
+
+  @Test
+  void anEnemyShotAimedAtTheShipIsAThreatWhileItLasts() {
+    final var w = empty();
+    final var boss = w.summonBoss();
+    boss.position.set(0f, 0f, -30f);
+    boss.velocity.zero();
+    boss.turnTimer = 100f; // it stays put
+    boss.fireTimer = 0f;
+    w.step(DT, Controls.NONE);
+    final var shot = w.bullets().stream().filter(b -> b.fromBoss).findFirst().orElseThrow();
+    final var threats = w.threats(2f);
+    assertEquals(1, threats.size(), "the enemy ship's body is not a threat, its shot is");
+    assertTrue(threats.get(0).isShot());
+    assertEquals(shot, threats.get(0).shot());
+    assertTrue(w.threats(0.5f).isEmpty(), "it needs more than half a second to get here");
+    shot.timeLeft = 0.5f;
+    assertTrue(w.threats(2f).isEmpty(), "it runs out before it gets here");
+  }
+
+  @Test
   void thrustAcceleratesUpToTheTopSpeedTheShipCoastsLongAndBrakesToAStop() {
     final var w = empty();
     final var forward = new Controls(new Vector3f(0f, 0f, -1f), new Vector3f(0f, 0f, -1f), false);
