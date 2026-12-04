@@ -26,7 +26,8 @@ Everything (meshes, textures, sounds) is generated in code: no asset files.
 
 ## Agent workflow (PO -> Developer -> QA), runs in Claude Code cloud sessions
 Roles live in `.claude/agents/`: `product-owner`, `developer`, `qa-tester`.
-- Product goal: `docs/product/PRODUCT_GOAL.md` (owned by Peter). Ticket body: `docs/product/TICKET_TEMPLATE.md`.
+- Product goal: `docs/product/PRODUCT_GOAL.md` (owned by Peter). Its "Current focus" is kept moving by the PO
+  (skill `update-current-focus`): when reached, the PO opens a `po/focus-<date>` PR with the next long-term goals. Ticket body: `docs/product/TICKET_TEMPLATE.md`.
 - **The backlog is GitHub issues** of ad0bert/AISlopTeroids. Nothing about tickets is kept in files.
 - GitHub access only with `gh api` (REST) on this repository. `gh issue` / `gh pr` use GraphQL, which cloud sessions
   block, and the engine's GitHub API is out of reach (read the engine through `~/engine-src`). Never PUT or DELETE.
