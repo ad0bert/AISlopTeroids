@@ -1,5 +1,6 @@
 package aislopteroids;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,8 @@ final class Hud {
   private static final Map<Integer, UiFont> FONTS = new HashMap<>();
   /** How much bigger than at {@link #BASE_HEIGHT} the overlay is drawn: set with {@link #screen} every frame. */
   private static float zoom = 1f;
+  /** The labels of the edge arrows drawn on this screen so far (left, top, width, height), so they do not stack. */
+  private static final List<float[]> ARROW_LABELS = new ArrayList<>();
 
   private Hud() {
   }
@@ -32,6 +35,7 @@ final class Hud {
   /** Call at the start of drawing a screen: text and panels grow with the window's height (never shrink). */
   static void screen(int width, int height) {
     zoom = zoomFor(height);
+    ARROW_LABELS.clear();
   }
 
   static float zoomFor(int height) {
@@ -162,7 +166,41 @@ final class Hud {
       final float size = 8f - i * 1.5f;
       ui.drawRect(x + dx * t - size / 2f, y + dy * t - size / 2f, size, size, r, g, b, 0.9f);
     }
-    text(ui, label, x - width(ui, label, 1f) / 2f - dx * 22f, y - dy * 22f - 7f, 1f, r, g, b, 1f);
+    final float[] at = arrowLabel(x, y, dx, dy, width(ui, label, 1f), lineHeight(ui, 1f), ARROW_LABELS);
+    ARROW_LABELS.add(at);
+    text(ui, label, at[0], at[1], 1f, r, g, b, 1f);
+  }
+
+  /** How far the label of an edge arrow keeps from the arrow's first (biggest) dot, in pixels. */
+  static final float ARROW_GAP = 10f;
+  /** How many times a label is moved further inwards when it would cover a label already drawn. */
+  private static final int ARROW_LABEL_TRIES = 3;
+
+  /**
+   * Where the label ({@code w} by {@code h} pixels) of an edge arrow at {@code x, y} pointing along the unit direction
+   * {@code dx, dy} goes: inwards from the arrow, so that the whole label stays on the inner side of it and never covers
+   * the dots, whatever the direction. If that place would cover one of the labels {@code taken}, the label moves further
+   * inwards, a whole label's depth at a time (a few times at most). Returns {left, top, width, height}.
+   */
+  static float[] arrowLabel(float x, float y, float dx, float dy, float w, float h, List<float[]> taken) {
+    // the label's extent along the arrow's direction: half of it plus the gap keeps it clear of the dots
+    final float depth = Math.abs(dx) * w + Math.abs(dy) * h;
+    float[] first = null;
+    for (int k = 0; k <= ARROW_LABEL_TRIES; k++) {
+      final float back = depth / 2f + ARROW_GAP + k * (depth + 2f);
+      final float[] at = { x - dx * back - w / 2f, y - dy * back - h / 2f, w, h };
+      if (first == null) {
+        first = at;
+      }
+      if (taken.stream().noneMatch(o -> overlap(o, at))) {
+        return at;
+      }
+    }
+    return first;
+  }
+
+  private static boolean overlap(float[] a, float[] b) {
+    return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
   }
 
   /**

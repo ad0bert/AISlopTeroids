@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import aislopteroids.model.Asteroid;
 import aislopteroids.model.World;
 import engine.core.Engine;
 import engine.core.EngineConfig;
@@ -109,6 +110,26 @@ class HeadlessGameTest {
         }
       }
     }
+  }
+
+  @Test
+  void aRockAboutToHitIsWarnedOfOnlyWhileTheShipCanBeHit() throws ReflectiveOperationException {
+    System.setProperty("aislopteroids.autopilot", "true");
+    final var e = start();
+    e.runTicks(STEPS_PER_SECOND / 2);
+    final var play = (PlayState) e.states().current();
+    final var world = (World) field(play, "world");
+    final var ship = world.ship();
+    assertTrue(ship.invulnerable > 0f, "a new ship is shielded");
+    world.clearAsteroids();
+    // from behind, where the autopilot does not shoot
+    final var toward = new Vector3f(ship.velocity).add(0f, 0f, -15f);
+    world.addAsteroid(Asteroid.Size.BIG, new Vector3f(ship.position).add(0f, 0f, 20f), toward);
+    e.runTicks(2);
+    assertTrue(((List<?>) field(play, "threats")).isEmpty(), "no warning while shielded");
+    ship.invulnerable = 0f;
+    e.runTicks(2);
+    assertFalse(((List<?>) field(play, "threats")).isEmpty(), "the rock on its way is warned of");
   }
 
   private static Object field(Object o, String name) throws ReflectiveOperationException {

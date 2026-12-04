@@ -32,4 +32,18 @@ class SoundsTest {
       }
     });
   }
+
+  /** The warning beep is short, clearly heard, and starts and ends at silence (no click). */
+  @Test
+  void theWarningBeepIsShortAndClickFree() {
+    final var data = Sounds.warning();
+    final short[] s = data.samples();
+    assertTrue(data.frames() < data.sampleRate() * 0.25f, "frames: " + data.frames());
+    int peak = 0;
+    for (short v : s) {
+      peak = Math.max(peak, Math.abs(v));
+    }
+    assertTrue(peak > Short.MAX_VALUE * 0.15, "peak " + peak);
+    assertTrue(Math.abs(s[0]) < peak * 0.05 && Math.abs(s[s.length - 1]) < peak * 0.05, "silent at both ends");
+  }
 }

@@ -37,6 +37,8 @@ public final class Tuning {
   public float shipAcceleration = 30f;
   public float shipMaxSpeed = 25f;
   public float shipDamping = 0.12f;
+  /** Seconds ahead a rock or enemy shot on course to hit the ship is warned of (0: no warning). */
+  public float shipWarningTime = 1.5f;
   public float shipBrake = 25f;
   public int lives = 3;
   public float respawnDelay = 2f;
@@ -123,6 +125,8 @@ public final class Tuning {
         (t, v) -> t.shipMaxSpeed = v.floatValue());
     f("ship.damping", "how fast the ship coasts to a stop without thrust (0 = never)", 0f, t -> t.shipDamping,
         (t, v) -> t.shipDamping = v.floatValue());
+    f("ship.warningTime", "seconds ahead a rock or enemy shot on course to hit the ship is warned of (0 = no "
+        + "warning)", 0f, t -> t.shipWarningTime, (t, v) -> t.shipWarningTime = v.floatValue());
     f("ship.brake", "how fast braking slows the ship, metres per second per second", 0f, t -> t.shipBrake,
         (t, v) -> t.shipBrake = v.floatValue());
     i("ship.lives", "ships per game", 1, t -> t.lives, (t, v) -> t.lives = v.intValue());

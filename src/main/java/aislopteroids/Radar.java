@@ -1,10 +1,15 @@
 package aislopteroids;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import aislopteroids.model.Asteroid;
 import aislopteroids.model.Boss;
+import aislopteroids.model.Threat;
 import aislopteroids.model.World;
 import engine.render.UiCanvas;
 
@@ -12,6 +17,7 @@ import engine.render.UiCanvas;
  * A round radar in the corner of the screen: what is around the ship, seen from above with the view direction pointing
  * up. A line from each blip shows whether the thing is above (line up) or below (line down) the ship's plane. Covers the
  * whole arena, whatever its size (the farthest point of the wrap-around cube is {@code sqrt(3)} half-sizes away).
+ * Rocks and enemy shots about to hit the ship (threats) are red; other shots are not shown.
  */
 final class Radar {
   /** How far the radar reaches, in arena half-sizes: the farthest point of the cube is sqrt(3) of them away. */
@@ -20,6 +26,9 @@ final class Radar {
   /** Where something appears on the radar: x to the right, y ahead, height up; each -1..1 of the radar's radius. */
   record Blip(float x, float y, float height) {
   }
+
+  /** The colour of threats, as their markers on screen. */
+  static final float[] THREAT = { 1f, 0.12f, 0.1f };
 
   private Radar() {
   }
@@ -37,7 +46,8 @@ final class Radar {
     return new Blip(x, y, Math.max(-1f, Math.min(1f, local.y)));
   }
 
-  static void draw(UiCanvas ui, int width, int height, World world, Vector3f ship, Quaternionf view) {
+  static void draw(UiCanvas ui, int width, int height, World world, Vector3f ship, Quaternionf view,
+      List<Threat> threats) {
     final float r = Math.min(width, height) * 0.13f;
     final float cx = width - r - 22f;
     final float cy = height - r - 22f;
@@ -54,10 +64,23 @@ final class Radar {
 
     final var delta = new Vector3f();
     final float range = world.arena() * RANGE_IN_ARENAS;
+    final Set<Object> danger = new HashSet<>();
+    for (Threat t : threats) {
+      danger.add(t.source());
+    }
     for (Asteroid a : world.asteroids()) {
-      final var b = project(world.delta(ship, a.position, delta), view, range);
-      final boolean big = a.size == Asteroid.Size.BIG;
-      blip(ui, cx, cy, r, b, big ? 4f : 3f, 0.8f, 0.78f, 0.72f);
+      if (!danger.contains(a)) {
+        blip(ui, cx, cy, r, project(world.delta(ship, a.position, delta), view, range),
+            a.size == Asteroid.Size.BIG ? 4f : 3f, 0.8f, 0.78f, 0.72f);
+      }
+    }
+    // threats where the copy on course to hit is (through a wall it can be another than the nearest one), with a ring
+    // around them so they cannot be taken for the enemy ship's red blip
+    for (Threat t : threats) {
+      final float size = t.isShot() ? 3f : t.rock().size == Asteroid.Size.BIG ? 5f : 4f;
+      final var b = project(t.offset(), view, range);
+      blip(ui, cx, cy, r, b, size, THREAT[0], THREAT[1], THREAT[2]);
+      ring(ui, cx + b.x() * r, cy - b.y() * r - b.height() * r * 0.5f, size + 6f, THREAT[0], THREAT[1], THREAT[2]);
     }
     final var boss = world.boss();
     if (boss != null) {
@@ -68,6 +91,15 @@ final class Radar {
         blip(ui, cx, cy, r, b, 5f, 1f, 0.3f, 0.25f);
       }
     }
+  }
+
+  /** A hollow square {@code size} pixels wide around a point. */
+  private static void ring(UiCanvas ui, float x, float y, float size, float red, float green, float blue) {
+    final float h = size / 2f;
+    ui.drawRect(x - h, y - h, size, 1f, red, green, blue, 0.9f);
+    ui.drawRect(x - h, y + h - 1f, size, 1f, red, green, blue, 0.9f);
+    ui.drawRect(x - h, y - h, 1f, size, red, green, blue, 0.9f);
+    ui.drawRect(x + h - 1f, y - h, 1f, size, red, green, blue, 0.9f);
   }
 
   private static void blip(UiCanvas ui, float cx, float cy, float r, Blip b, float size, float red, float green,
