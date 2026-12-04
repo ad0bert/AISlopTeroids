@@ -79,16 +79,16 @@ friends, achievements and leaderboards, and room for players' own content.
    headless test with a server and clients in one process.
 
 ### Horizon 4: release on Steam (target for 1.0)
-10. **Steam release.** Optional `steam` module (the game must still build and run without Steam, e.g. for itch.io
-    and CI): Steamworks through a Java binding, achievements, leaderboards per mode and difficulty, cloud saves,
-    rich presence, invites and networking for co-op, Workshop for mods. Product work: Steam Deck verified (gamepad
-    everywhere, readable at 800p, Linux build), store page, capsule art, trailer, price, Early Access or not,
+10. **Steam release.** Steamworks support (achievements, leaderboards, cloud saves, rich presence, invites,
+    networking, Workshop) comes from the engine, where it is a long-term goal of its own; the game uses it once an
+    engine release has it, through the `engine-upgrade` ticket, and keeps building and running without Steam (CI,
+    itch.io). The game's side is product work: Steam Deck verified (gamepad everywhere, readable at 800p, Linux
+    build), leaderboards per mode and difficulty, store page, capsule art, trailer, price, Early Access or not,
     localization (at least English and German), signed macOS/Windows builds.
-    Questions to settle early, before any money is spent:
-    - **Name and look:** "Asteroids" is a trademark; a store name without it (keeping the gameplay) lowers the risk.
-    - **AI disclosure:** Steam asks how AI was used in making a game; the answer and the name "AISlop" should fit
-      together on purpose.
-    - Is Steam a general engine capability (an `engine-request` for a platform-services kit) or game-only code?
+    Decided (Peter):
+    - The name stays **AISlopTeroids**.
+    - Steam's AI-use disclosure and the store submission are done by hand by Peter; no tickets.
+    - No `engine-request` for Steam for now: it is already on the engine's roadmap.
 
 ## Proposed changes to players and non-goals (if the long-term goals are accepted)
 - Players gain: **co-op friends** (Horizon 3), **progression players** who like runs and unlocks (Horizon 2), and
