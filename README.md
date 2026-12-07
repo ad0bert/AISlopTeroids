@@ -69,7 +69,9 @@ The numbers below are for Normal.
 - **Asteroids:** a big asteroid (20 points) splits into two small ones when hit, and a small one (50 points) is
   destroyed. The first wave has 10 big rocks, and each wave has one more. The next wave starts when you clear
   the rocks, or anyway 35 seconds after the last one started, on top of the rocks still left. The countdown to it shows
-  next to the wave number, amber for the last 5 seconds.
+  next to the wave number, amber for the last 5 seconds. It pauses while your next ship is on its way, and goes on
+  once the ship is back; a wave that starts then because you cleared the rocks keeps clear of the middle, where the
+  next ship appears.
 - **Enemy ship:** it appears every 20–35 seconds, a little sooner with every wave (down to 40% of that), darts
   around, and fires at you twice a second. Its shots are slower than yours but accurate, so keep moving. Each hit is
   worth 100 points, and the third hit destroys it for 1000. It leaves after 25 seconds. A red marker on screen shows

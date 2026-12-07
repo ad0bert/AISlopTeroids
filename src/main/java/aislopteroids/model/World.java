@@ -25,7 +25,8 @@ import org.joml.Vector3f;
  * ship.</li>
  * <li>Hyperspace jumps the ship to a random place in the arena, as a last resort: it might be a worse one.</li>
  * <li>When no asteroids are left, the next wave starts with one more big asteroid. It also starts when the wave
- * timer runs out ({@code waves.interval} after the last wave started), on top of the rocks still left.</li>
+ * timer runs out ({@code waves.interval} after the last wave started), on top of the rocks still left. The timer is
+ * held while the next ship is on its way; a wave that starts then (after clearing) keeps clear of the middle.</li>
  * </ul>
  *
  * The numbers (speeds, timings, counts, scores) come from a {@link Tuning}. {@link #step} advances everything by a
@@ -135,7 +136,8 @@ public final class World {
 
   /**
    * Seconds until the next wave: the time left on the wave timer, or, once every rock is gone, until the next wave
-   * comes after clearing. Infinite if there is no ship or the timer is off and rocks are left.
+   * comes after clearing. Infinite if there is no ship or the timer is off and rocks are left. The wave timer does not
+   * run down while the next ship is on its way.
    */
   public float nextWaveIn() {
     if (this.ship == null) {
@@ -457,7 +459,10 @@ public final class World {
   }
 
   private void stepWaves(float dt) {
-    this.waveTimer -= dt;
+    if (this.ship.alive) {
+      // held while the next ship is on its way: no wave arrives on top of the middle it is waiting for
+      this.waveTimer -= dt;
+    }
     if (this.waveTimer <= 0f) {
       // time's up: the next wave comes on top of whatever rocks are left
       this.nextWaveIn = -1f;
@@ -494,6 +499,9 @@ public final class World {
       a.position.set(between(-arena(), arena()), between(-arena(), arena()), between(-arena(), arena()));
       tries++;
     } while (this.ship != null && distance(a.position, this.ship.position) < this.t.safeDistance
+        // while the next ship is on its way, clear of the middle too, where it will appear: far enough not to keep it
+        // waiting (its surface outside rocks.safeDistance, see middleIsClear)
+        || this.ship != null && !this.ship.alive && a.position.length() - a.radius() < this.t.safeDistance
         // clear of the other rocks too, if there is room: else they bounce apart at once
         || tries < 50 && asteroidAt(a.position, a.radius()) != null);
     randomDirection(a.velocity).mul(between(this.t.rockMinSpeed, this.t.rockMaxSpeed)

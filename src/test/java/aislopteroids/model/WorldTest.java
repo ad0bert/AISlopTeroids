@@ -329,6 +329,72 @@ class WorldTest {
   }
 
   @Test
+  void theWaveTimerIsHeldWhileTheNextShipIsOnItsWay() {
+    final var w = World.newGame(1L);
+    w.clearAsteroids();
+    w.ship().invulnerable = 0f;
+    // a rock far off, so the timer (not clearing) brings the next wave
+    w.addAsteroid(Asteroid.Size.BIG, new Vector3f(0f, 0f, -T.arena + 5f), new Vector3f());
+    run(w, T.waveInterval - 1f, Controls.NONE);
+    final float left = w.nextWaveIn();
+    assertEquals(1f, left, 0.05f);
+    // lose the ship to a small rock dropped on it
+    w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(w.ship().position), new Vector3f());
+    w.step(DT, Controls.NONE);
+    assertFalse(w.ship().alive);
+    w.drainEvents();
+    // the middle is busy, so the next ship waits as long as it can: far longer than the timer had left
+    final var blocker = w.addAsteroid(Asteroid.Size.BIG, new Vector3f(0f, 0f, 10f), new Vector3f());
+    for (float t = 0f; t < T.respawnDelay + T.respawnMaxWait - 0.2f; t += DT) {
+      blocker.position.set(0f, 0f, 10f);
+      blocker.velocity.zero();
+      w.step(DT, Controls.NONE);
+      assertEquals(left, w.nextWaveIn(), 1e-4f, "the countdown does not go down while there is no ship");
+    }
+    assertFalse(w.ship().alive);
+    assertEquals(1, w.wave(), "no wave while the next ship waits");
+    assertTrue(w.drainEvents().stream().noneMatch(e -> e instanceof GameEvent.WaveStarted));
+
+    w.clearAsteroids();
+    w.addAsteroid(Asteroid.Size.BIG, new Vector3f(0f, 0f, -T.arena + 5f), new Vector3f());
+    w.step(DT, Controls.NONE);
+    assertTrue(w.ship().alive);
+    assertTrue(respawned(w));
+    assertEquals(1, w.wave());
+    assertEquals(left, w.nextWaveIn(), 0.05f, "the timer goes on from where it stopped");
+    run(w, left - 0.1f, Controls.NONE);
+    assertEquals(1, w.wave());
+    run(w, 0.2f, Controls.NONE);
+    assertEquals(2, w.wave(), "then the next wave comes");
+  }
+
+  @Test
+  void aWaveThatStartsWhileTheNextShipIsOnItsWayKeepsClearOfTheMiddle() {
+    final var t = new Tuning();
+    t.respawnDelay = t.waveDelay + 2f; // the wave after clearing comes before the next ship
+    for (long seed = 1L; seed <= 20L; seed++) {
+      final var w = World.newGame(seed, t);
+      w.clearAsteroids();
+      w.ship().invulnerable = 0f;
+      w.ship().position.set(30f, 0f, 0f); // lost away from the middle
+      w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(30f, 0f, 0f), new Vector3f());
+      w.step(DT, Controls.NONE);
+      assertFalse(w.ship().alive);
+      assertTrue(w.asteroids().isEmpty());
+      final var lost = new Vector3f(w.ship().position);
+      w.drainEvents();
+      run(w, t.waveDelay + 0.1f, Controls.NONE);
+      assertEquals(2, w.wave(), "the wave after clearing comes while there is no ship");
+      assertFalse(w.ship().alive);
+      for (Asteroid a : w.asteroids()) {
+        assertTrue(a.position.length() - a.radius() >= t.safeDistance - 0.5f,
+            "clear of the middle, where the next ship appears: " + a.position);
+        assertTrue(dist(a.position, lost) >= t.safeDistance - 0.5f, "and of where the ship was lost");
+      }
+    }
+  }
+
+  @Test
   void theBossShootsAtThePlayerAndTakesThreeHits() {
     final var w = empty();
     final var boss = w.summonBoss();
