@@ -61,7 +61,7 @@ Roles live in `.claude/agents/`: `product-owner`, `developer`, `qa-tester`.
 - New engine release -> the PO keeps one `engine-upgrade` ticket with what matters to the game.
 - The game needs something general from the engine -> the PO opens an `engine-request` issue here;
   `.github/workflows/engine-requests.yml` copies it to ad0bert/EngineNamedScratch (labelled `from:AISlopTeroids`)
-  with the `ENGINE_ISSUES_TOKEN` secret, links both ways, and reports back when the engine issue is closed.
+  with the `ENGINE_ISSUES_RW` secret, links both ways, and reports back when the engine issue is closed.
   Game-specific things are never engine requests.
 
 ### Releases
