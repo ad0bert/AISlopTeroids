@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.List;
 
 import org.joml.Vector3f;
@@ -390,6 +392,44 @@ class WorldTest {
         assertTrue(a.position.length() - a.radius() >= t.safeDistance - 0.5f,
             "clear of the middle, where the next ship appears: " + a.position);
         assertTrue(dist(a.position, lost) >= t.safeDistance - 0.5f, "and of where the ship was lost");
+      }
+    }
+  }
+
+  @Test
+  void aWaveWhileTheNextShipIsOnItsWayStillStartsWhenTheArenaIsTooCrampedForBothDistances() {
+    // custom tuning where no spot is both clear of the middle and of where the ship was lost: the rocks go where the
+    // rules are missed by the least, instead of the game searching for ever
+    final float[][] cramped = {{20f, 25f}, {20f, 30f}, {50f, 60f}, {120f, 175f}};
+    for (float[] c : cramped) {
+      final float arena = c[0];
+      final float[][] losses = {{0f, 0f, 0f}, {arena - 2f, arena - 2f, arena - 2f}, {arena - 2f, 0f, 0f}};
+      for (float[] l : losses) {
+        final var t = new Tuning();
+        t.arena = arena;
+        t.safeDistance = c[1];
+        t.firstWaveRocks = 3;
+        t.shieldTime = 0f;
+        t.respawnDelay = t.waveDelay + 2f;
+        final var lost = new Vector3f(l[0], l[1], l[2]);
+        final var w = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+          final var world = World.newGame(7L, t);
+          world.clearAsteroids();
+          world.ship().invulnerable = 0f;
+          world.ship().position.set(lost);
+          world.addAsteroid(Asteroid.Size.SMALL, new Vector3f(lost), new Vector3f());
+          world.step(DT, Controls.NONE);
+          assertFalse(world.ship().alive);
+          run(world, t.waveDelay + 0.1f, Controls.NONE);
+          return world;
+        }, "arena " + arena + ", safe " + c[1] + ", lost at " + lost);
+        assertEquals(2, w.wave(), "the wave starts");
+        assertFalse(w.ship().alive);
+        assertEquals(4, w.asteroids().size(), "with all its rocks");
+        for (Asteroid a : w.asteroids()) {
+          assertTrue(Math.abs(a.position.x) <= arena && Math.abs(a.position.y) <= arena
+              && Math.abs(a.position.z) <= arena, "inside the arena: " + a.position);
+        }
       }
     }
   }

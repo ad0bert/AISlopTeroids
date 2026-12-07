@@ -39,6 +39,10 @@ public final class World {
   public static final float BULLET_RADIUS = 0.3f;
   public static final float BOSS_RADIUS = 2.4f;
   public static final float SCOUT_RADIUS = 1.728f;
+  /** Random tries to place a new rock or enemy ship before it takes the best try (cramped custom tuning). */
+  static final int SPAWN_TRIES = 1000;
+  /** Of those, how many must also keep a new rock clear of the other rocks. */
+  static final int OVERLAP_TRIES = 50;
   /** A scout notices player shots this close (and heading its way). */
   static final float DODGE_RANGE = 18f;
 
@@ -494,20 +498,47 @@ public final class World {
 
   private void spawnBig() {
     final var a = new Asteroid(Asteroid.Size.BIG);
-    int tries = 0;
-    do {
+    // Random tries until a spot keeps every rule. The tries are bounded: with cramped custom tuning there may be no
+    // such spot (the two distance rules together can need more room than the arena has). Then the rock goes where
+    // the rules were missed by the least (the try with the largest smallest slack), so the wave always starts.
+    final var best = new Vector3f();
+    float bestSlack = Float.NEGATIVE_INFINITY;
+    for (int tries = 0; tries < SPAWN_TRIES; tries++) {
       a.position.set(between(-arena(), arena()), between(-arena(), arena()), between(-arena(), arena()));
-      tries++;
-    } while (this.ship != null && distance(a.position, this.ship.position) < this.t.safeDistance
-        // while the next ship is on its way, clear of the middle too, where it will appear: far enough not to keep it
-        // waiting (its surface outside rocks.safeDistance, see middleIsClear)
-        || this.ship != null && !this.ship.alive && a.position.length() - a.radius() < this.t.safeDistance
-        // clear of the other rocks too, if there is room: else they bounce apart at once
-        || tries < 50 && asteroidAt(a.position, a.radius()) != null);
+      final float slack = spawnSlack(a);
+      if (slack >= 0f
+          // clear of the other rocks too, if there is room: else they bounce apart at once
+          && (tries >= OVERLAP_TRIES || asteroidAt(a.position, a.radius()) == null)) {
+        bestSlack = Float.POSITIVE_INFINITY;
+        best.set(a.position);
+        break;
+      }
+      if (slack > bestSlack) {
+        bestSlack = slack;
+        best.set(a.position);
+      }
+    }
+    a.position.set(best);
     randomDirection(a.velocity).mul(between(this.t.rockMinSpeed, this.t.rockMaxSpeed)
         + this.t.rockSpeedPerWave * Math.max(0, this.wave - 1));
     decorate(a);
     this.asteroids.add(a);
+  }
+
+  /**
+   * By how much a new rock at its position keeps clear of what it must not appear near (negative: too close): at
+   * least {@code rocks.safeDistance} from the ship, and while the next ship is on its way, its surface that far from
+   * the middle, where the ship will appear (so it does not keep it waiting, see middleIsClear).
+   */
+  private float spawnSlack(Asteroid a) {
+    if (this.ship == null) {
+      return Float.POSITIVE_INFINITY;
+    }
+    float slack = distance(a.position, this.ship.position) - this.t.safeDistance;
+    if (!this.ship.alive) {
+      slack = Math.min(slack, a.position.length() - a.radius() - this.t.safeDistance);
+    }
+    return slack;
   }
 
   private void decorate(Asteroid a) {
@@ -586,12 +617,25 @@ public final class World {
 
   private void spawnBoss(Boss.Kind kind) {
     final var b = new Boss(kind);
-    // on a face of the arena, as far as possible from the ship
-    do {
+    // on a face of the arena, at least rocks.safeDistance from the ship; if no try gets there (cramped custom
+    // tuning), the farthest try
+    final var best = new Vector3f();
+    float bestDistance = Float.NEGATIVE_INFINITY;
+    for (int tries = 0; tries < SPAWN_TRIES; tries++) {
       b.position.set(between(-arena(), arena()), between(-arena(), arena()), between(-arena(), arena()));
       final int axis = this.random.nextInt(3);
       b.position.setComponent(axis, this.random.nextBoolean() ? arena() : -arena());
-    } while (this.ship != null && distance(b.position, this.ship.position) < this.t.safeDistance);
+      final float d = this.ship == null ? Float.POSITIVE_INFINITY : distance(b.position, this.ship.position);
+      if (d >= this.t.safeDistance) {
+        best.set(b.position);
+        break;
+      }
+      if (d > bestDistance) {
+        bestDistance = d;
+        best.set(b.position);
+      }
+    }
+    b.position.set(best);
     final boolean scout = kind == Boss.Kind.SCOUT;
     b.health = scout ? this.t.scoutHealth : this.t.enemyHealth;
     b.timeLeft = scout ? this.t.scoutStay : this.t.enemyStay;
