@@ -1,4 +1,4 @@
-# Product goal (DRAFT, Peter: please edit)
+# Product goal
 
 > The Product Owner agent plans against this file. The vision, players, success criteria, non-goals and long-term
 > goals are Peter's; the agents may only propose changes to them. The PO keeps "Current focus" moving itself: when
