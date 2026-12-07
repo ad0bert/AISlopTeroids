@@ -7,7 +7,7 @@ name: engine-requests
 #   here, and when the engine issue is closed, this issue is labelled `engine-closed` and closed the same way.
 #
 # Cloud sessions cannot reach the engine repository's GitHub API, so this workflow does it for them.
-# Needs the secret ENGINE_ISSUES_TOKEN: a fine-grained personal access token for ad0bert/EngineNamedScratch only,
+# Needs the secret ENGINE_ISSUES_RW: a fine-grained personal access token for ad0bert/EngineNamedScratch only,
 # with "Issues: Read and write" (and nothing else).
 on:
   issues:
@@ -31,7 +31,7 @@ jobs:
       - name: Copy the request to the engine
         env:
           GH_TOKEN: ${{ github.token }}
-          ENGINE_TOKEN: ${{ secrets.ENGINE_ISSUES_TOKEN }}
+          ENGINE_TOKEN: ${{ secrets.ENGINE_ISSUES_RW }}
           NUMBER: ${{ github.event.issue.number }}
           TITLE: ${{ github.event.issue.title }}
           BODY: ${{ github.event.issue.body }}
@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$ENGINE_TOKEN" ]; then
-            echo "::error::The secret ENGINE_ISSUES_TOKEN is missing"; exit 1
+            echo "::error::The secret ENGINE_ISSUES_RW is missing"; exit 1
           fi
           # already forwarded?
           if gh api "repos/$GAME/issues/$NUMBER/comments?per_page=100" --jq '.[].body' | grep -q '<!-- engine-issue:'; then
@@ -67,11 +67,11 @@ jobs:
       - name: Copy engine comments and closings back
         env:
           GH_TOKEN: ${{ github.token }}
-          ENGINE_TOKEN: ${{ secrets.ENGINE_ISSUES_TOKEN }}
+          ENGINE_TOKEN: ${{ secrets.ENGINE_ISSUES_RW }}
         run: |
           set -euo pipefail
           if [ -z "$ENGINE_TOKEN" ]; then
-            echo "::error::The secret ENGINE_ISSUES_TOKEN is missing"; exit 1
+            echo "::error::The secret ENGINE_ISSUES_RW is missing"; exit 1
           fi
           gh api "repos/$GAME/labels" -f name=engine-closed -f color=0e8a16 > /dev/null 2>&1 || true
           for number in $(gh api "repos/$GAME/issues?state=open&labels=engine-requested&per_page=100" --jq '.[].number'); do
