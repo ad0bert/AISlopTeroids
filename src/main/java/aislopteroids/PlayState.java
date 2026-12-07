@@ -49,8 +49,7 @@ final class PlayState extends LevelState {
   private Difficulty difficulty;
   private float time;
 
-  private String message = "";
-  private float messageUntil;
+  private final HudMessages messages = new HudMessages();
   /** What destroyed the last ship lost, for the game-over screen. */
   private GameEvent.Cause lostTo;
   private float flash;
@@ -292,12 +291,15 @@ final class PlayState extends LevelState {
     this.warpFlash = Math.max(0f, this.warpFlash - dt * 2f);
     followAmbience(dt);
     warn(engine);
+    String rammedFor = null; // the points for an enemy ship the ship flew into, this step
     for (GameEvent e : events) {
       switch (e) {
       case GameEvent.WaveStarted w -> say("WAVE " + w.wave(), 2.5f);
       case GameEvent.BossAppeared b -> say(b.kind() == Boss.Kind.SCOUT ? "SCOUT!" : "ENEMY SHIP!", 2.5f);
-      case GameEvent.BossDestroyed b -> say((b.kind() == Boss.Kind.SCOUT ? "SCOUT" : "ENEMY SHIP") + " DESTROYED  +"
-          + b.points(), 2.5f);
+      case GameEvent.BossDestroyed b -> {
+        rammedFor = (b.kind() == Boss.Kind.SCOUT ? "SCOUT" : "ENEMY SHIP") + " DESTROYED  +" + b.points();
+        say(rammedFor, 2.5f);
+      }
       case GameEvent.BossLeft b -> say("The enemy ship left", 2f);
       case GameEvent.ExtraLife l -> say("EXTRA SHIP!", 2.5f);
       case GameEvent.Hyperspace h -> this.warpFlash = 1f;
@@ -305,9 +307,17 @@ final class PlayState extends LevelState {
         this.flash = 0.5f; // less than before: now the explosion is there to see
         this.lostTo = s.cause();
         if (this.world.lives() > 0) {
-          say(shipLost(s.cause()), this.world.tuning().respawnDelay);
+          // until the next ship appears; the points for a ram stay with it
+          final boolean rammed = s.cause() == GameEvent.Cause.ENEMY_SHIP || s.cause() == GameEvent.Cause.SCOUT;
+          if (rammed && rammedFor != null) {
+            this.messages.lost(shipLost(s.cause()), rammedFor);
+            this.messages.clearNews();
+          } else {
+            this.messages.lost(shipLost(s.cause()));
+          }
         }
       }
+      case GameEvent.ShipRespawned r -> this.messages.respawned();
       case GameEvent.GameOver g -> engine.states().push(new GameOverState(this.game, this, g.score(),
           this.world.wave(), this.difficulty, this.custom, this.lostTo));
       default -> {
@@ -446,8 +456,7 @@ final class PlayState extends LevelState {
   }
 
   private void say(String text, float seconds) {
-    this.message = text;
-    this.messageUntil = this.time + seconds;
+    this.messages.say(text, seconds, this.time);
   }
 
   @Override
@@ -529,11 +538,12 @@ final class PlayState extends LevelState {
     if (ship.alive) {
       shipHud(ui, width, height, ship.position, this.camera.transform().position());
     }
-    if (this.time < this.messageUntil) {
-      final float fade = Math.min(1f, (this.messageUntil - this.time) * 2f);
-      Hud.centered(ui, this.message, width, height * 0.28f, 2.2f, 1f, 0.9f, 0.5f, fade);
-    } else if (this.world.waitingForSpace()) {
-      Hud.centered(ui, "WAITING FOR A CLEAR SPACE", width, height * 0.28f, 2.2f, 1f, 0.9f, 0.5f, 1f);
+    // the cause of a lost ship stays until the next one; news goes on its own line below it
+    final var idle = this.world.waitingForSpace() ? "WAITING FOR A CLEAR SPACE" : null;
+    float y = height * 0.28f;
+    for (var line : this.messages.lines(this.time, ship.alive, idle)) {
+      Hud.centered(ui, line.text(), width, y, 2.2f, 1f, 0.9f, 0.5f, line.alpha());
+      y += Hud.lineHeight(ui, 2.2f) + 4f;
     }
   }
 }
