@@ -77,7 +77,8 @@ The numbers below are for Normal.
 - **Scout:** from wave 5 on, about half the enemy ships are scouts instead: small, yellow and quick. It turns often, aims
   worse and fires less, and half the time it sees your shot coming and swerves. One hit destroys it, for 1500 points.
 - **Lives:** you have 3 ships, and every 10,000 points bring another. Touching a rock or the enemy ship, or being hit
-  by its shot, costs one; the message says what got you (for example "SHIP LOST: HIT BY A ROCK"), and the game-over
+  by its shot, costs one; the message says what got you (for example "SHIP LOST: HIT BY A ROCK", with the points
+  if you rammed the enemy ship) and stays until the next ship appears, other messages showing below it; the game-over
   screen names what destroyed your last ship. The next ship appears in the middle after 2 seconds, once no rock or
   enemy ship is within 25 m of it ("WAITING FOR A CLEAR SPACE" shows meanwhile); if the middle stays busy, it comes
   anyway 5 seconds later. Every ship, the first one too, is shielded for 3 seconds.
@@ -173,7 +174,7 @@ tagging. Actions → release → Run workflow, with a tag, publishes an existing
 | `ShipArt` | The ships' parts, turned on a lathe from profiles (the enemies' hulls, rim band, domes, engine plate, the player's fuselage), and the space around everything as a sky image (a sun, a planet's blue shine, a faint nebula) for the polished hulls to reflect. Also the hulls' wear (plates, rivets, grime, scratches) and the torn pieces of hull a ship blows up into (with `Blast` for its fire and `Flash` for its light). |
 | `CockpitArt`, `GlassDisplay` | The cockpit seen from inside: the glass canopy (an ellipsoid), the arch of its frame, the dashboard and the glowing lines along them; and the readouts lit on its glass (seven-segment speed, the hyperspace bar, the ring round the crosshair). |
 | `Art`, `Sounds` | Meshes, materials and synthesized sounds (effects and seamless ambience loops), made once at start-up. |
-| `Hud`, `Radar`, `ThreatWarning` | Text, crosshair, on-screen markers for the enemy ship, the last rocks and what is about to hit the ship (`World.threats`), score tables, the radar, and when to beep a warning. |
+| `Hud`, `HudMessages`, `Radar`, `ThreatWarning` | Text, the messages in the middle (the cause of a lost ship kept until the next one, news below it), crosshair, on-screen markers for the enemy ship, the last rocks and what is about to hit the ship (`World.threats`), score tables, the radar, and when to beep a warning. |
 | `HighScores` | The ten best games of each difficulty, kept in the scores file. |
 | `Quality` | The graphics quality levels: what each switches in the renderer, and how much of the bursts it keeps. |
 | `View` | The three views: the cockpit, no cockpit, and behind the ship. |
