@@ -7,7 +7,7 @@ import engine.core.Settings;
 
 /**
  * The player's choices: mouse sensitivity, inverted look, gamepad rumble, volumes (all, effects, ambience), fullscreen, vsync,
- * graphics quality, the radar and the view (cockpit, none or behind the ship), and the difficulty (picked on the
+ * graphics quality, the radar, the threat warning and the view (cockpit, none or behind the ship), and the difficulty (picked on the
  * title screen). Kept in the engine's {@link Settings} file in the user's config directory, so they survive restarts.
  */
 final class Options {
@@ -25,6 +25,7 @@ final class Options {
   boolean fullscreen;
   boolean vsync = true;
   boolean radar = true;
+  ThreatWarning.Mode threatWarning = ThreatWarning.Mode.MARKERS_AND_SOUND;
   View view = View.COCKPIT;
   Quality quality = Quality.HIGH;
   Difficulty difficulty = Difficulty.NORMAL;
@@ -42,6 +43,8 @@ final class Options {
     o.fullscreen = settings.getBoolean("video.fullscreen", fullscreen);
     o.vsync = settings.getBoolean("video.vsync", vsync);
     o.radar = settings.getBoolean("hud.radar", true);
+    o.threatWarning = ThreatWarning.Mode.parse(settings.get("hud.threatWarning",
+        ThreatWarning.Mode.MARKERS_AND_SOUND.name()));
     // before the views there was only the cockpit, on or off
     final var before = settings.getBoolean("hud.cockpit", true) ? View.COCKPIT : View.CLEAR;
     o.view = View.parse(settings.get("hud.view", before.name()), before);
@@ -60,6 +63,7 @@ final class Options {
         .set("video.fullscreen", this.fullscreen)
         .set("video.vsync", this.vsync)
         .set("hud.radar", this.radar)
+        .set("hud.threatWarning", this.threatWarning.name())
         .set("hud.view", this.view.name())
         .set("video.quality", this.quality.name())
         .set("game.difficulty", this.difficulty.name());

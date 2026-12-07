@@ -32,8 +32,8 @@ drifting for a long while when you let go of thrust; brake with `S` to stop. The
 little inertia.
 
 The options panel (`O`) has mouse sensitivity, inverted mouse Y, gamepad rumble, volume, effects volume, ambience
-volume, fullscreen, vsync, graphics quality, the radar and the view. Changes take effect at once and are saved in your user config
-directory.
+volume, fullscreen, vsync, graphics quality, the radar, the view and the threat warning ("Markers and sound", "Sound
+only" or "Off"). Changes take effect at once and are saved in your user config directory.
 
 There are three views; `V` switches between them in the game:
 
@@ -97,7 +97,8 @@ The numbers below are for Normal.
   it's out of view, labelled with the seconds left (a rock that is one of the last three then shows only this red
   marker); on the radar it is red with a square ring around it (enemy shots show on the radar only then), and a short
   double beep sounds when a new one comes (at most once a second). There's no warning while your
-  ship is shielded.
+  ship is shielded. The "Threat warning" option turns the red markers off ("Sound only": just the beep) or the whole
+  warning ("Off"); either way your best scores count as usual.
 - **Wrap-around:** the arena is a cube 240 m across, and it wraps around: what leaves on one side comes back on the
   other. You see through its walls: everything is drawn where it is nearest to you and again at its copies beyond the walls, up to about 250 m away,
   fading out from 210 m (just past the arena's farthest corner, so the nearest copy of anything is always solid). So

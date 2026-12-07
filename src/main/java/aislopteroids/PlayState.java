@@ -89,6 +89,8 @@ final class PlayState extends LevelState {
   /** Rocks and enemy shots about to hit the ship (none while it is shielded or gone), and when to beep for them. */
   private List<Threat> threats = List.of();
   private final ThreatWarning warning = new ThreatWarning();
+  /** How many warning beeps were played. */
+  private int beeps;
   /** The colour of the warning markers. */
   private static final float[] THREAT_RED = Radar.THREAT;
 
@@ -337,15 +339,22 @@ final class PlayState extends LevelState {
 
   /**
    * Looks for rocks and enemy shots about to hit the ship ({@code ship.warningTime} ahead), and beeps when a new one
-   * shows up. A shielded ship cannot be hit: no warning then.
+   * shows up. A shielded ship cannot be hit: no warning then; nor when the player turned the warning off.
    */
   private void warn(Engine engine) {
     final float ahead = this.world.tuning().shipWarningTime;
     final boolean exposed = this.world.ship().canBeHit() && !this.world.isGameOver();
-    this.threats = exposed && ahead > 0f ? this.world.threats(ahead) : List.of();
+    final boolean on = this.game.options().threatWarning.beeps();
+    this.threats = on && exposed && ahead > 0f ? this.world.threats(ahead) : List.of();
     if (this.warning.update(this.threats, this.time)) {
+      this.beeps++;
       engine.audio().play2D(this.game.art().warning, 0.6f, AudioBus.EFFECTS);
     }
+  }
+
+  /** The threats to mark on screen and on the radar: none if the player chose to be warned by the beep only. */
+  private List<Threat> markedThreats() {
+    return this.game.options().threatWarning.markers() ? this.threats : List.of();
   }
 
   /**
@@ -356,11 +365,12 @@ final class PlayState extends LevelState {
   private void shipHud(UiCanvas ui, int width, int height, Vector3f shipAt, Vector3f eye) {
     final var view = this.camera.transform().rotation();
     final float fov = this.camera.get(Camera.class).fovDegrees;
+    final var threats = markedThreats();
     final var rocks = this.world.asteroids();
     if (rocks.size() < MARK_ROCKS_BELOW) {
       final var toRock = new Vector3f();
       for (var rock : rocks) {
-        if (isThreat(rock)) {
+        if (isThreat(threats, rock)) {
           continue; // its red threat marker below says more; two labels on top of each other cannot be read
         }
         this.world.delta(eye, rock.position, toRock);
@@ -378,7 +388,7 @@ final class PlayState extends LevelState {
       mark(ui, width, height, toBoss, eye, boss.kind.radius * 1.5f, view, fov, name, r, g, b);
     }
     // what is about to hit: a red bracket on screen, else a red arrow at the edge pointing its way
-    for (var threat : this.threats) {
+    for (var threat : threats) {
       final var to = new Vector3f(shipAt).add(threat.offset()).sub(eye);
       final var label = String.format(Locale.ROOT, "%s %.1f s", threat.isShot() ? "SHOT" : "ROCK", threat.seconds());
       final float[] c = THREAT_RED;
@@ -387,12 +397,12 @@ final class PlayState extends LevelState {
       }
     }
     if (this.game.options().radar) {
-      Radar.draw(ui, width, height, this.world, shipAt, view, this.threats);
+      Radar.draw(ui, width, height, this.world, shipAt, view, threats);
     }
   }
 
-  private boolean isThreat(Object source) {
-    for (var threat : this.threats) {
+  private static boolean isThreat(List<Threat> threats, Object source) {
+    for (var threat : threats) {
       if (threat.source() == source) {
         return true;
       }

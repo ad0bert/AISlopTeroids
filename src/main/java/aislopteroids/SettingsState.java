@@ -8,7 +8,7 @@ import engine.ui.Gui;
 /**
  * The options panel, opened with O from the title screen or the pause menu: mouse sensitivity, inverted look, gamepad
  * rumble, volumes,
- * fullscreen, vsync, graphics quality, the radar and the view. Changes take effect at once and are saved when the
+ * fullscreen, vsync, graphics quality, the radar, the threat warning and the view. Changes take effect at once and are saved when the
  * panel closes (Done, or O again).
  */
 final class SettingsState implements GameState {
@@ -96,6 +96,9 @@ final class SettingsState implements GameState {
     o.radar = g.checkbox("Show the radar", o.radar);
     if (g.button("View: " + o.view.label)) {
       o.view = o.view.next();
+    }
+    if (g.button("Threat warning: " + o.threatWarning.label)) {
+      o.threatWarning = o.threatWarning.next();
     }
     g.space(10f * Hud.zoom());
     g.row(2);
