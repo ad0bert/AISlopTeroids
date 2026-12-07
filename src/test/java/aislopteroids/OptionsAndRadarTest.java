@@ -53,6 +53,50 @@ class OptionsAndRadarTest {
   }
 
   @Test
+  void theThreatWarningChoiceIsSavedAndFallsBackToMarkersAndSound() throws IOException {
+    final var file = this.dir.resolve("settings.properties");
+    final var first = Options.load(Settings.load(file), false, true);
+    assertEquals(ThreatWarning.Mode.MARKERS_AND_SOUND, first.threatWarning, "the default, as in v0.8.0");
+
+    for (var mode : ThreatWarning.Mode.values()) {
+      first.threatWarning = mode;
+      final var settings = Settings.load(file);
+      first.store(settings);
+      settings.save();
+      assertEquals(mode, Options.load(Settings.load(file), false, true).threatWarning);
+    }
+
+    final var unknown = Settings.load(file).set("hud.threatWarning", "BLINKING");
+    assertEquals(ThreatWarning.Mode.MARKERS_AND_SOUND, Options.load(unknown, false, true).threatWarning);
+    final var soundOnly = Settings.load(file).set("hud.threatWarning", "sound_only");
+    assertEquals(ThreatWarning.Mode.SOUND_ONLY, Options.load(soundOnly, false, true).threatWarning);
+  }
+
+  @Test
+  void optionsSavedBeforeTheThreatWarningChoiceStillLoad() throws IOException {
+    final var file = this.dir.resolve("settings.properties");
+    final var old = Settings.load(file).set("hud.radar", false).set("hud.view", "CHASE").set("audio.master", 0.5f);
+    old.save();
+    final var o = Options.load(Settings.load(file), false, true);
+    assertFalse(o.radar);
+    assertEquals(View.CHASE, o.view);
+    assertEquals(0.5f, o.masterVolume, 1e-6f);
+    assertEquals(ThreatWarning.Mode.MARKERS_AND_SOUND, o.threatWarning);
+  }
+
+  @Test
+  void theThreatWarningModesSayWhatTheyShowAndPlay() {
+    assertTrue(ThreatWarning.Mode.MARKERS_AND_SOUND.markers());
+    assertTrue(ThreatWarning.Mode.MARKERS_AND_SOUND.beeps());
+    assertFalse(ThreatWarning.Mode.SOUND_ONLY.markers());
+    assertTrue(ThreatWarning.Mode.SOUND_ONLY.beeps());
+    assertFalse(ThreatWarning.Mode.OFF.markers());
+    assertFalse(ThreatWarning.Mode.OFF.beeps());
+    assertEquals(ThreatWarning.Mode.SOUND_ONLY, ThreatWarning.Mode.MARKERS_AND_SOUND.next());
+    assertEquals(ThreatWarning.Mode.MARKERS_AND_SOUND, ThreatWarning.Mode.OFF.next(), "round to the first");
+  }
+
+  @Test
   void invertYFlipsTheVerticalLook() {
     final var o = new Options();
     assertTrue(o.pitchFor(10) < 0f, "moving the mouse down looks down");

@@ -132,6 +132,50 @@ class HeadlessGameTest {
     assertFalse(((List<?>) field(play, "threats")).isEmpty(), "the rock on its way is warned of");
   }
 
+  @Test
+  void soundOnlyBeepsButMarksNothingAndOffDoesNeither() throws ReflectiveOperationException {
+    System.setProperty("aislopteroids.autopilot", "true");
+    final var e = start();
+    e.runTicks(STEPS_PER_SECOND / 2);
+    final var play = (PlayState) e.states().current();
+    final var options = ((AISlopTeroidsGame) field(play, "game")).options();
+    final var world = (World) field(play, "world");
+    final var ship = world.ship();
+    ship.invulnerable = 0f;
+    world.clearAsteroids();
+
+    options.threatWarning = ThreatWarning.Mode.SOUND_ONLY;
+    final int before = (int) field(play, "beeps");
+    world.addAsteroid(Asteroid.Size.BIG, new Vector3f(ship.position).add(0f, 0f, 20f),
+        new Vector3f(ship.velocity).add(0f, 0f, -15f));
+    e.runTicks(2);
+    assertFalse(((List<?>) field(play, "threats")).isEmpty(), "the rock on its way is still found");
+    assertTrue((int) field(play, "beeps") > before, "and beeped for");
+    assertTrue(((List<?>) call(play, "markedThreats")).isEmpty(), "but not marked");
+    assertFalse((boolean) field(play, "custom"), "a display choice, not tuning: best scores count");
+
+    options.threatWarning = ThreatWarning.Mode.MARKERS_AND_SOUND;
+    e.runTicks(1);
+    assertFalse(((List<?>) call(play, "markedThreats")).isEmpty(), "marked again with the markers on");
+
+    options.threatWarning = ThreatWarning.Mode.OFF;
+    world.clearAsteroids();
+    e.runTicks(STEPS_PER_SECOND * 2); // past the gap between beeps
+    final int quiet = (int) field(play, "beeps");
+    world.addAsteroid(Asteroid.Size.BIG, new Vector3f(ship.position).add(0f, 0f, 20f),
+        new Vector3f(ship.velocity).add(0f, 0f, -15f));
+    e.runTicks(2);
+    assertTrue(((List<?>) field(play, "threats")).isEmpty(), "off: no warning");
+    assertTrue(((List<?>) call(play, "markedThreats")).isEmpty(), "off: no marker");
+    assertTrue((int) field(play, "beeps") == quiet, "off: no beep");
+  }
+
+  private static Object call(Object o, String name) throws ReflectiveOperationException {
+    final var m = o.getClass().getDeclaredMethod(name);
+    m.setAccessible(true);
+    return m.invoke(o);
+  }
+
   private static Object field(Object o, String name) throws ReflectiveOperationException {
     final var f = o.getClass().getDeclaredField(name);
     f.setAccessible(true);
