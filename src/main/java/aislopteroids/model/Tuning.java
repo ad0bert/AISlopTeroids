@@ -167,8 +167,9 @@ public final class Tuning {
         0f, 1f, t -> t.rockBounce, (t, v) -> t.rockBounce = v.floatValue());
     f("rocks.friction", "how much rocks that knock together grip each other, slowing their sliding past (0 = none)",
         0f, t -> t.rockFriction, (t, v) -> t.rockFriction = v.floatValue());
-    f("rocks.safeDistance", "new rocks and the enemy ship appear at least this far from the ship", 0f,
-        t -> t.safeDistance, (t, v) -> t.safeDistance = v.floatValue());
+    f("rocks.safeDistance", "new rocks and the enemy ship appear at least this far from the ship"
+        + " (rocks also from the middle while the next ship is on its way)", 0f, t -> t.safeDistance,
+        (t, v) -> t.safeDistance = v.floatValue());
     f("waves.delay", "seconds between clearing a wave and the next", 0f, t -> t.waveDelay,
         (t, v) -> t.waveDelay = v.floatValue());
     f("waves.interval", "seconds after a wave starts until the next one comes anyway, rocks left or not (0 = only "
