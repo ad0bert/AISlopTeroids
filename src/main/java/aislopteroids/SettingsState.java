@@ -1,10 +1,15 @@
 package aislopteroids;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.DoubleUnaryOperator;
 
 import engine.core.Engine;
 import engine.core.GameState;
+import engine.input.InputState;
 import engine.render.UiCanvas;
+import engine.render.UiFont;
+import engine.ui.Clipboard;
 import engine.ui.Gui;
 
 /**
@@ -19,20 +24,15 @@ final class SettingsState implements GameState {
   /** The panel's text size, as a scale of {@link Hud#BASE_SIZE}. */
   private static final float TEXT_SCALE = 1.15f;
   /** The size of the "O or Done to close" hint under the panel, as a scale of {@link Hud#BASE_SIZE}. */
-  private static final float HINT_SCALE = 1.1f;
+  static final float HINT_SCALE = 1.1f;
   /** Padding inside the panel's widgets and between them, in a window {@link Hud#BASE_HEIGHT} high. */
   private static final float PADDING = 7f;
   private static final float SPACING = 5f;
   /** The gap before each section label ("Sound", "Screen") and before the Defaults / Done row. */
   private static final float SECTION_GAP = 6f;
   private static final float BUTTONS_GAP = 10f;
-  /**
-   * What the panel holds, top to bottom; keep in step with {@link #draw} (a widget row is a slider, a button or a row of
-   * two). Controls: label, slider, row; Sound: label, 3 sliders; Screen: label, row, button, row, button; then the
-   * Defaults / Done row.
-   */
-  static final int LABELS = 3;
-  static final int WIDGET_ROWS = 10;
+  /** The panel's title; {@link Gui#panelHeight(String)} knows the panel by it. */
+  static final String TITLE = "Options";
   /** The gap between the panel's bottom and the hint, and the least room kept free at the window's top and bottom. */
   private static final float HINT_GAP = 12f;
   static final float MARGIN = 0.025f;
@@ -40,6 +40,11 @@ final class SettingsState implements GameState {
   static final float MIN_SHRINK = 0.5f;
   private final AISlopTeroidsGame game;
   private Gui gui;
+  /** Lays the panel out without drawing it or reacting to input, to learn its height before it is placed. */
+  private final Gui measuring = new Gui(new InputState(), Clipboard.inMemory());
+  /** The panel's measured heights at each shrink (by {@link #shrinkKey}) in a window {@link #heightsFor} high. */
+  private final Map<Integer, Float> heights = new HashMap<>();
+  private int heightsFor = -1;
   private boolean done;
 
   SettingsState(AISlopTeroidsGame game) {
@@ -67,7 +72,7 @@ final class SettingsState implements GameState {
   }
 
   /** Larger text than the engine's default, growing with the window; a solid panel and brighter section labels. */
-  private static void style(Gui.Style style, float shrink) {
+  static void style(Gui.Style style, float shrink) {
     final float z = Hud.zoom() * shrink;
     style.font = Hud.font(TEXT_SCALE * shrink);
     style.padding = PADDING * z;
@@ -84,18 +89,56 @@ final class SettingsState implements GameState {
     return false;
   }
 
+  /** What was clicked in the panel this frame. */
+  enum Click {
+    NONE, DEFAULTS, DONE
+  }
+
+  /** The panel's content, between {@link Gui#beginPanel} and {@link Gui#endPanel}; {@code z} is the zoom it is drawn at. */
+  @FunctionalInterface
+  interface Rows {
+    Click draw(Gui g, float z);
+  }
+
   @Override
   public void draw(Engine engine, UiCanvas ui, int width, int height) {
     Hud.screen(width, height);
     Hud.dim(ui, width, height, 0.55f);
     final var o = this.game.options();
     final var g = this.gui;
-    final var layout = layout(height, Hud.zoom(), scale -> ui.lineHeight(Hud.font((float) scale), 1f));
+    if (height != this.heightsFor) {
+      this.heights.clear();
+      this.heightsFor = height;
+    }
+    final var layout = layout(height, Hud.zoom(), scale -> ui.lineHeight(Hud.font((float) scale), 1f),
+        shrink -> this.heights.computeIfAbsent(shrinkKey(shrink),
+            key -> measure(this.measuring, ui, width, height, (float) shrink,
+                (mg, mz) -> rows(mg, new Options(), mz)))); // the values do not change the height
     final float z = Hud.zoom() * layout.shrink();
     style(g.style, layout.shrink());
     final float panelWidth = PANEL_WIDTH * z;
     g.begin(ui, width, height, true);
-    g.beginPanel("Options", (width - panelWidth) / 2f, layout.top(), panelWidth);
+    g.beginPanel(TITLE, (width - panelWidth) / 2f, layout.top(), panelWidth);
+    final var click = rows(g, o, z);
+    g.endPanel();
+    g.end();
+    if (click == Click.DEFAULTS) {
+      final var defaults = new Options();
+      defaults.fullscreen = o.fullscreen; // the window stays as it is
+      defaults.vsync = o.vsync;
+      defaults.difficulty = o.difficulty; // picked on the title screen, not here
+      defaults.quality = o.quality; // the computer is the same
+      this.game.replaceOptions(defaults);
+    } else if (click == Click.DONE) {
+      this.done = true;
+    }
+    this.game.applyOptions(engine);
+    Hud.centered(ui, "O or Done to close", width, layout.hintTop(), HINT_SCALE * layout.shrink(), 0.88f, 0.9f,
+        0.95f, 1f);
+  }
+
+  /** The panel's widgets, editing {@code o}: Controls, Sound, Screen, then the Defaults / Done row. */
+  static Click rows(Gui g, Options o, float z) {
     g.label("Controls");
     o.mouseSensitivity = g.slider("Mouse sensitivity", o.mouseSensitivity, Options.MIN_SENSITIVITY,
         Options.MAX_SENSITIVITY);
@@ -125,22 +168,57 @@ final class SettingsState implements GameState {
     }
     g.space(BUTTONS_GAP * z);
     g.row(2);
+    var click = Click.NONE;
     if (g.button("Defaults")) {
-      final var defaults = new Options();
-      defaults.fullscreen = o.fullscreen; // the window stays as it is
-      defaults.vsync = o.vsync;
-      defaults.difficulty = o.difficulty; // picked on the title screen, not here
-      defaults.quality = o.quality; // the computer is the same
-      this.game.replaceOptions(defaults);
+      click = Click.DEFAULTS;
     }
     if (g.button("Done")) {
-      this.done = true;
+      click = Click.DONE;
     }
-    g.endPanel();
-    g.end();
-    this.game.applyOptions(engine);
-    Hud.centered(ui, "O or Done to close", width, layout.hintTop(), HINT_SCALE * layout.shrink(), 0.88f, 0.9f,
-        0.95f, 1f);
+    return click;
+  }
+
+  /** Shrinks come in steps of 0.02 (see {@link #layout}); this names the step. */
+  static int shrinkKey(double shrink) {
+    return (int) Math.round(shrink * 1000.0);
+  }
+
+  /**
+   * The panel's height at this {@code shrink} in a window {@code height} pixels high, as {@link Gui#panelHeight}
+   * reports it after laying {@code rows} out with {@code measuring}, a non-interactive Gui, on a canvas that only
+   * measures text through {@code ui} and draws nothing. {@link Hud#screen} must have been called for this window.
+   */
+  static float measure(Gui measuring, UiCanvas ui, int width, int height, float shrink, Rows rows) {
+    final float z = Hud.zoom() * shrink;
+    style(measuring.style, shrink);
+    measuring.begin(new MeasuringCanvas(ui), width, height, false);
+    measuring.beginPanel(TITLE, 0f, 0f, PANEL_WIDTH * z);
+    rows.draw(measuring, z);
+    measuring.endPanel();
+    measuring.end();
+    return measuring.panelHeight(TITLE);
+  }
+
+  /** Measures text like the canvas it wraps, but draws nothing. */
+  private record MeasuringCanvas(UiCanvas ui) implements UiCanvas {
+    @Override
+    public void drawRect(float x, float y, float w, float h, float r, float g, float b, float a) {
+    }
+
+    @Override
+    public void drawText(UiFont font, String text, float x, float y, float scale, float r, float g, float b,
+        float a) {
+    }
+
+    @Override
+    public float textWidth(UiFont font, String text, float scale) {
+      return this.ui.textWidth(font, text, scale);
+    }
+
+    @Override
+    public float lineHeight(UiFont font, float scale) {
+      return this.ui.lineHeight(font, scale);
+    }
   }
 
   /**
@@ -151,30 +229,17 @@ final class SettingsState implements GameState {
   }
 
   /**
-   * The panel's height as {@link Gui} lays it out: a title bar, then each label and widget row followed by the
-   * spacing, the section gaps, and padding at the bottom.
-   */
-  static float panelHeight(float lineHeight, float zoom) {
-    final float padding = PADDING * zoom;
-    final float spacing = SPACING * zoom;
-    final float widget = lineHeight + 2f * padding;
-    final float title = lineHeight + 2f * padding;
-    return title + padding + LABELS * (lineHeight + spacing) + WIDGET_ROWS * (widget + spacing)
-        + 2f * SECTION_GAP * zoom + BUTTONS_GAP * zoom + padding - spacing;
-  }
-
-  /**
    * The panel and the hint below it, together centred in the window with at least {@link #MARGIN} of it free at the
    * top and bottom. When they do not fit, text, padding and gaps shrink together (in steps, as fonts come in whole
    * pixel sizes) until they do. {@code lineHeight} gives the line height of text at a scale of {@link Hud#BASE_SIZE}
-   * (at this {@code zoom}).
+   * (at this {@code zoom}); {@code panelHeight} gives the panel's height at a shrink, as {@link #measure} finds it.
    */
-  static Layout layout(int height, float zoom, DoubleUnaryOperator lineHeight) {
+  static Layout layout(int height, float zoom, DoubleUnaryOperator lineHeight, DoubleUnaryOperator panelHeight) {
     final float margin = height * MARGIN;
     float shrink = 1f;
     while (true) {
       final float z = zoom * shrink;
-      final float panel = panelHeight((float) lineHeight.applyAsDouble(TEXT_SCALE * shrink), z);
+      final float panel = (float) panelHeight.applyAsDouble(shrink);
       final float gap = HINT_GAP * z;
       final float total = panel + gap + (float) lineHeight.applyAsDouble(HINT_SCALE * shrink);
       if (total <= height - 2f * margin || shrink <= MIN_SHRINK) {
