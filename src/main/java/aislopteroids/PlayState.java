@@ -12,6 +12,7 @@ import aislopteroids.model.Boss;
 import aislopteroids.model.Controls;
 import aislopteroids.model.Difficulty;
 import aislopteroids.model.GameEvent;
+import aislopteroids.model.Ship;
 import aislopteroids.model.Threat;
 import aislopteroids.model.World;
 import engine.audio.AudioBus;
@@ -482,8 +483,6 @@ final class PlayState extends LevelState {
       return; // the game-over screen takes over
     }
     final var ship = this.world.ship();
-    // in the cockpit, speed and hyperspace are on its glass (GlassDisplay)
-    final boolean inCockpit = ship.alive && this.game.options().view == View.COCKPIT;
     if (ship.alive) {
       Hud.crosshair(ui, width, height);
     }
@@ -514,36 +513,7 @@ final class PlayState extends LevelState {
     if (this.custom) {
       Hud.text(ui, "CUSTOM TUNING", 16f, 14f + Hud.lineHeight(ui, 1.6f) + Hud.lineHeight(ui, 1.1f) + 6f, 1f, 1f, 0.75f, 0.3f, 1f);
     }
-    final float cooldown = ship.hyperspaceCooldown;
-    if (!inCockpit) {
-      final var speed = String.format(Locale.ROOT, "SPEED %2.0f", ship.velocity.length());
-      final float bottom = height - Hud.lineHeight(ui, 1.1f) - 14f;
-      Hud.text(ui, speed, 16f, bottom, 1.1f, 0.75f, 0.8f, 0.9f, 1f);
-      final var jump = cooldown > 0f ? String.format(Locale.ROOT, "JUMP %.0f", Math.ceil(cooldown)) : "JUMP READY  (E)";
-      final float jumpX = 16f + Hud.width(ui, "SPEED 00", 1.1f) + 30f;
-      if (cooldown > 0f) {
-        Hud.text(ui, jump, jumpX, bottom, 1.1f, 0.6f, 0.62f, 0.7f, 1f);
-      } else {
-        Hud.text(ui, jump, jumpX, bottom, 1.1f, 0.6f, 0.85f, 1f, 1f);
-      }
-      // the gun's battery: a bar of blocks over a faint full-length one, so it keeps its length; red and blinking once
-      // it is flat
-      final float charge = ship.battery / this.world.tuning().batteryShots;
-      final int blocks = Math.round(10 * charge);
-      final float laserX = jumpX + Hud.width(ui, "JUMP READY  (E)", 1.1f) + 30f;
-      final float barX = laserX + Hud.width(ui, "LASER ", 1.1f);
-      final boolean flat = ship.battery < 1f;
-      final boolean low = charge < 0.25f;
-      final float r = flat || low ? 1f : 0.6f;
-      final float g = flat ? 0.3f : low ? 0.7f : 0.85f;
-      final float b = flat ? 0.25f : low ? 0.3f : 1f;
-      final float a = flat && (int) (this.time * 6) % 2 != 0 ? 0.4f : 1f;
-      Hud.text(ui, "LASER", laserX, bottom, 1.1f, r, g, b, a);
-      Hud.text(ui, "█".repeat(10), barX, bottom, 1.1f, r, g, b, 0.2f);
-      if (blocks > 0) {
-        Hud.text(ui, "█".repeat(blocks), barX, bottom, 1.1f, r, g, b, a);
-      }
-    }
+    shipReadouts(ui, height, ship, this.game.options().view, this.world.tuning().batteryShots, this.time);
 
     if (ship.alive) {
       shipHud(ui, width, height, ship.position, this.camera.transform().position());
@@ -554,6 +524,44 @@ final class PlayState extends LevelState {
     for (var line : this.messages.lines(this.time, ship.alive, idle)) {
       Hud.centered(ui, line.text(), width, y, 2.2f, 1f, 0.9f, 0.5f, line.alpha());
       y += Hud.lineHeight(ui, 2.2f) + 4f;
+    }
+  }
+
+  /**
+   * The ship's readouts at the bottom left: speed, hyperspace and the laser's battery. Only while there is a ship, and
+   * not in the cockpit, where speed and hyperspace are on its glass ({@link GlassDisplay}).
+   */
+  static void shipReadouts(UiCanvas ui, int height, Ship ship, View view, float batteryShots, float time) {
+    if (!ship.alive || view == View.COCKPIT) {
+      return;
+    }
+    final float cooldown = ship.hyperspaceCooldown;
+    final var speed = String.format(Locale.ROOT, "SPEED %2.0f", ship.velocity.length());
+    final float bottom = height - Hud.lineHeight(ui, 1.1f) - 14f;
+    Hud.text(ui, speed, 16f, bottom, 1.1f, 0.75f, 0.8f, 0.9f, 1f);
+    final var jump = cooldown > 0f ? String.format(Locale.ROOT, "JUMP %.0f", Math.ceil(cooldown)) : "JUMP READY  (E)";
+    final float jumpX = 16f + Hud.width(ui, "SPEED 00", 1.1f) + 30f;
+    if (cooldown > 0f) {
+      Hud.text(ui, jump, jumpX, bottom, 1.1f, 0.6f, 0.62f, 0.7f, 1f);
+    } else {
+      Hud.text(ui, jump, jumpX, bottom, 1.1f, 0.6f, 0.85f, 1f, 1f);
+    }
+    // the gun's battery: a bar of blocks over a faint full-length one, so it keeps its length; red and blinking once
+    // it is flat
+    final float charge = ship.battery / batteryShots;
+    final int blocks = Math.round(10 * charge);
+    final float laserX = jumpX + Hud.width(ui, "JUMP READY  (E)", 1.1f) + 30f;
+    final float barX = laserX + Hud.width(ui, "LASER ", 1.1f);
+    final boolean flat = ship.battery < 1f;
+    final boolean low = charge < 0.25f;
+    final float r = flat || low ? 1f : 0.6f;
+    final float g = flat ? 0.3f : low ? 0.7f : 0.85f;
+    final float b = flat ? 0.25f : low ? 0.3f : 1f;
+    final float a = flat && (int) (time * 6) % 2 != 0 ? 0.4f : 1f;
+    Hud.text(ui, "LASER", laserX, bottom, 1.1f, r, g, b, a);
+    Hud.text(ui, "█".repeat(10), barX, bottom, 1.1f, r, g, b, 0.2f);
+    if (blocks > 0) {
+      Hud.text(ui, "█".repeat(blocks), barX, bottom, 1.1f, r, g, b, a);
     }
   }
 }
