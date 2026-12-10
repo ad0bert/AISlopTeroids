@@ -69,7 +69,7 @@ class SettingsLayoutTest {
     final var rows = rows(extra);
     final var layout = layout(canvas, width, height, rows);
     final float z = Hud.zoom() * layout.shrink();
-    final float panelWidth = 420f * z;
+    final float panelWidth = SettingsState.PANEL_WIDTH * z;
     final var gui = newGui();
     SettingsState.style(gui.style, layout.shrink());
     for (int frame = 0; frame < 2; frame++) { // the panel's background is as tall as it was in the last frame
@@ -90,10 +90,18 @@ class SettingsLayoutTest {
       bottom = Math.max(bottom, r[1] + r[3]);
     }
     assertEquals(layout.top() + panelHeight, bottom, 1e-3f, size + ": the background covers the whole panel");
-    final float hintBottom = layout.hintTop()
-        + canvas.lineHeight(Hud.font(SettingsState.HINT_SCALE * layout.shrink()), 1f);
+    final var hintFont = Hud.font(SettingsState.HINT_SCALE * layout.shrink());
+    final float hintBottom = layout.hintTop() + canvas.lineHeight(hintFont, 1f);
     assertTrue(layout.hintTop() >= bottom + 8f * z, size + ": a clear gap between the panel's bottom and the hint");
     assertTrue(hintBottom <= height - margin + 1e-3f, size + ": the hint ends on screen");
+    final float hintWidth = canvas.textWidth(hintFont, SettingsState.HINT, 1f);
+    final var box = SettingsState.hintBox(width, layout.hintTop(), hintWidth, canvas.lineHeight(hintFont, 1f), z);
+    assertTrue(box[0] < (width - hintWidth) / 2f && box[0] + box[2] > (width + hintWidth) / 2f,
+        size + ": the box behind the hint is wider than its text");
+    assertTrue(box[1] < layout.hintTop() && box[1] + box[3] > hintBottom,
+        size + ": the box behind the hint is taller than its text");
+    assertTrue(box[1] >= bottom + 4f * z, size + ": the box behind the hint does not touch the panel");
+    assertTrue(box[0] >= 0f && box[1] + box[3] <= height, size + ": the box behind the hint is inside the window");
     return layout;
   }
 
@@ -117,8 +125,10 @@ class SettingsLayoutTest {
     final var canvas = new FakeCanvas();
     final float base = SettingsState.measure(newGui(), canvas, 1280, 720, 1f, rows(0));
     final float more = SettingsState.measure(newGui(), canvas, 1280, 720, 1f, rows(2));
-    final float button = canvas.lineHeight(Hud.font(1.15f), 1f) + 2f * 7f; // a line and the padding round it
-    assertEquals(2f * (button + 5f), more - base, 1e-3f, "two more buttons, each followed by the spacing");
+    // a line and the padding round it (zoom 1 at 720 px high)
+    final float button = canvas.lineHeight(Hud.font(SettingsState.TEXT_SCALE), 1f) + 2f * SettingsState.PADDING;
+    assertEquals(2f * (button + SettingsState.SPACING), more - base, 1e-3f,
+        "two more buttons, each followed by the spacing");
   }
 
   @Test
