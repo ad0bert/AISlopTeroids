@@ -14,10 +14,11 @@ import aislopteroids.model.World;
 import engine.render.UiCanvas;
 
 /**
- * A round radar in the corner of the screen: what is around the ship, seen from above with the view direction pointing
- * up. A line from each blip shows whether the thing is above (line up) or below (line down) the ship's plane. Covers the
- * whole arena, whatever its size (the farthest point of the wrap-around cube is {@code sqrt(3)} half-sizes away).
- * Rocks and enemy shots about to hit the ship (threats) are red; other shots are not shown.
+ * A round radar in the corner of the screen: what is around the ship, seen from the ship's own up axis with its view
+ * direction pointing up. It turns and loops with the ship, so "above" is always above the ship's wings. A line from
+ * each blip shows whether the thing is above (line up) or below (line down) the ship's plane. Covers the whole arena,
+ * whatever its size (the farthest point of the wrap-around cube is {@code sqrt(3)} half-sizes away). Rocks and enemy
+ * shots about to hit the ship (threats) are red; other shots are not shown.
  */
 final class Radar {
   /** How far the radar reaches, in arena half-sizes: the farthest point of the cube is sqrt(3) of them away. */
@@ -35,7 +36,7 @@ final class Radar {
 
   /** Places something {@code delta} away from the ship (shortest way through the arena) as seen with {@code view}. */
   static Blip project(Vector3f delta, Quaternionf view, float range) {
-    final var local = view.conjugate(new Quaternionf()).transform(new Vector3f(delta)).div(range);
+    final var local = Hud.inView(delta, view).div(range);
     float x = local.x;
     float y = -local.z; // the camera looks along -Z
     final float flat = (float) Math.sqrt(x * x + y * y);

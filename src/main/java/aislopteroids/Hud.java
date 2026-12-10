@@ -89,6 +89,14 @@ final class Hud {
   }
 
   /**
+   * The way to something ({@code toTarget}, in the world) as seen with the camera or ship rotation {@code view}: x to
+   * the right, y up, -z ahead, whichever way the ship is turned (upside down or straight up too).
+   */
+  static Vector3f inView(Vector3f toTarget, Quaternionf view) {
+    return view.transformInverse(new Vector3f(toTarget));
+  }
+
+  /**
    * Where a point in front of the camera (in camera space, looking along -z) is on the screen: x and y in pixels, or
    * null when it is not in front.
    */
@@ -146,7 +154,7 @@ final class Hud {
    */
   static void arrow(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, String label, float r,
       float g, float b) {
-    final var local = view.conjugate(new Quaternionf()).transform(new Vector3f(toTarget));
+    final var local = inView(toTarget, view);
     // off screen (or behind): an arrow on a ring around the middle, pointing its way
     float dx = local.x;
     float dy = -local.y;
@@ -209,7 +217,7 @@ final class Hud {
    */
   static boolean brackets(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees,
       String label, float r, float g, float b, float alpha) {
-    final var local = view.conjugate(new Quaternionf()).transform(new Vector3f(toTarget));
+    final var local = inView(toTarget, view);
     if (local.z >= 0f) {
       return false;
     }

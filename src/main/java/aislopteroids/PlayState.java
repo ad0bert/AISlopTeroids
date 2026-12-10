@@ -217,12 +217,13 @@ final class PlayState extends LevelState {
     if (this.autopilot) {
       // in steps, so the steering thrusters show in screenshots
       if ((int) (this.time / 0.8f) != (int) ((this.time - dt) / 0.8f)) {
-        turn.targetYaw += 20f;
+        turn.look(20f, 0f);
       }
-      turn.targetPitch = 12f * (float) Math.sin(this.time * 0.7f);
+      // nods up and down, 12 degrees either way
+      turn.look(0f, 12f * (float) (Math.sin(this.time * 0.7f) - Math.sin((this.time - dt) * 0.7f)));
     }
     turn.step(dt);
-    this.aim.identity().rotateY((float) Math.toRadians(turn.yaw)).rotateX((float) Math.toRadians(turn.pitch));
+    this.aim.set(turn.orientation);
   }
 
   /** Brings the view up to date with the world and reacts to what happened. */

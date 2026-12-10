@@ -29,7 +29,9 @@ has no asset files.
 
 The ship's engine pushes only ahead, so to fly somewhere you turn the ship towards it. Once up to speed it keeps
 drifting for a long while when you let go of thrust; brake with `S` to stop. The ship turns after the mouse with a
-little inertia.
+little inertia. There is no floor or sky and no up or down limit: keep pulling the mouse (or the right stick) up or down
+and the ship loops all the way round. Steering is always relative to the ship, so after half a loop, upside down,
+moving the mouse right still turns the view to the right. There is no roll control.
 
 The options panel (`O`) has mouse sensitivity, inverted mouse Y, gamepad rumble, volume, effects volume, ambience
 volume, fullscreen, vsync, graphics quality, the radar, the view and the threat warning ("Markers and sound", "Sound
