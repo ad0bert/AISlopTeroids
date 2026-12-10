@@ -72,7 +72,9 @@ The numbers below are for Normal.
 - **Asteroids:** a big asteroid (20 points) splits into two small ones when hit, and a small one (50 points) is
   destroyed. The first wave has 10 big rocks, and each wave has one more. The next wave starts when you clear
   the rocks, or anyway 35 seconds after the last one started, on top of the rocks still left. The countdown to it shows
-  next to the wave number, amber for the last 5 seconds. It pauses while your next ship is on its way, and goes on
+  next to the wave number, amber for the last 5 seconds. If you fall behind and more rocks than 40 are left when it
+  runs out (a big rock counts 2, a small one 1), the next wave waits, the countdown staying at 0, until you have
+  shot them down to 40. The countdown pauses while your next ship is on its way, and goes on
   once the ship is back; a wave that starts then because you cleared the rocks keeps clear of the middle, where the
   next ship appears.
 - **Enemy ship:** it appears every 20–35 seconds, a little sooner with every wave (down to 40% of that), darts
@@ -89,8 +91,8 @@ The numbers below are for Normal.
   anyway 5 seconds later. Every ship, the first one too, is shielded for 3 seconds.
 - **Hyperspace:** `E` jumps your ship to a random place in the arena and stops it. It gets you out of a tight spot,
   but you might come out somewhere worse, and it needs 8 seconds before the next jump.
-- **Difficulty:** Easy has fewer and slower rocks, 40 seconds between waves, a slower enemy that aims worse and comes less often, scouts only from
-  wave 7, and an extra ship every 7,500 points. Hard has more and faster rocks, 30 seconds between waves, an enemy that is quicker, sharper, takes
+- **Difficulty:** Easy has fewer and slower rocks, 40 seconds between waves and a next wave that already waits above 30 rocks left, a slower enemy that aims worse and comes less often, scouts only from
+  wave 7, and an extra ship every 7,500 points. Hard has more and faster rocks, 30 seconds between waves and a next wave that only waits above 60 rocks left, an enemy that is quicker, sharper, takes
   four hits and comes more often, scouts from wave 3, a 2-second shield, and an extra ship every 15,000 points.
 - **Best scores:** a game that makes the ten best of its difficulty asks for your name (type it, then Enter). The
   tables are on the title screen, in turn with the controls, and are kept in your user data directory.

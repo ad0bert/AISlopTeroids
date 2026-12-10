@@ -199,6 +199,37 @@ class TuningTest {
   }
 
   @Test
+  void theCrowdLimitIsTunedPerDifficulty() throws IOException {
+    assertEquals(40, new Tuning().crowdLimit);
+    assertEquals(30, Tuning.of(Difficulty.EASY).crowdLimit);
+    assertEquals(60, Tuning.of(Difficulty.HARD).crowdLimit);
+    final var file = this.dir.resolve("tuning.example.properties");
+    Tuning.writeExample(file);
+    final var text = Files.readString(file);
+    assertTrue(text.contains("a big rock counts 2, a small one 1 (0 = no limit) (Easy: 30, Hard: 60)\n"
+        + "#waves.crowdLimit = 40"), text);
+
+    final var negative = parse("waves.crowdLimit = -1");
+    assertEquals(1, negative.problems().size(), negative.problems().toString());
+    assertTrue(negative.problems().getFirst().startsWith("waves.crowdLimit = -1"), negative.problems().toString());
+    assertEquals(40, negative.tuning().crowdLimit, "the default is kept");
+    assertFalse(negative.custom());
+
+    // written down at Normal's value: no custom tuning on any difficulty, and Easy and Hard keep their own
+    final var p = new Properties();
+    p.setProperty("waves.crowdLimit", "40");
+    for (Difficulty d : Difficulty.values()) {
+      final var loaded = Tuning.from(p, d);
+      assertFalse(loaded.custom(), d.toString());
+      assertTrue(loaded.problems().isEmpty(), loaded.problems().toString());
+      assertEquals(Tuning.of(d).crowdLimit, loaded.tuning().crowdLimit);
+    }
+    final var off = parse("waves.crowdLimit = 0");
+    assertTrue(off.custom());
+    assertEquals(0, off.tuning().crowdLimit);
+  }
+
+  @Test
   void theLongestWaitForAClearMiddleIsTuned() throws IOException {
     final var file = this.dir.resolve("tuning.example.properties");
     Tuning.writeExample(file);

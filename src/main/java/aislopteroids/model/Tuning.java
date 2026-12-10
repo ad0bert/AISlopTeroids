@@ -66,6 +66,8 @@ public final class Tuning {
   public float safeDistance = 25f;
   public float waveDelay = 2.5f;
   public float waveInterval = 35f;
+  /** The timed next wave waits while the rocks left count more than this (big 2, small 1); 0 = no limit. */
+  public int crowdLimit = 40;
   // the enemy ship
   public int enemyHealth = 3;
   public float enemySpeed = 20f;
@@ -174,6 +176,8 @@ public final class Tuning {
         (t, v) -> t.waveDelay = v.floatValue());
     f("waves.interval", "seconds after a wave starts until the next one comes anyway, rocks left or not (0 = only "
         + "when cleared)", 0f, t -> t.waveInterval, (t, v) -> t.waveInterval = v.floatValue());
+    i("waves.crowdLimit", "the timed next wave waits while more rocks than this are left; a big rock counts 2, a small "
+        + "one 1 (0 = no limit)", 0, t -> t.crowdLimit, (t, v) -> t.crowdLimit = v.intValue());
     i("enemy.health", "hits the enemy ship takes", 1, t -> t.enemyHealth, (t, v) -> t.enemyHealth = v.intValue());
     f("enemy.speed", "metres per second", 0f, t -> t.enemySpeed, (t, v) -> t.enemySpeed = v.floatValue());
     f("enemy.stay", "seconds before it leaves", 1f, t -> t.enemyStay, (t, v) -> t.enemyStay = v.floatValue());

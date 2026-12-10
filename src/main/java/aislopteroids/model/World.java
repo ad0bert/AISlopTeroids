@@ -25,8 +25,10 @@ import org.joml.Vector3f;
  * ship.</li>
  * <li>Hyperspace jumps the ship to a random place in the arena, as a last resort: it might be a worse one.</li>
  * <li>When no asteroids are left, the next wave starts with one more big asteroid. It also starts when the wave
- * timer runs out ({@code waves.interval} after the last wave started), on top of the rocks still left. The timer is
- * held while the next ship is on its way; a wave that starts then (after clearing) keeps clear of the middle.</li>
+ * timer runs out ({@code waves.interval} after the last wave started), on top of the rocks still left, unless the
+ * arena is crowded: then it waits at 0 until the rocks left count {@code waves.crowdLimit} or less (a big rock 2, a
+ * small one 1). The timer is held while the next ship is on its way; a wave that starts then (after clearing) keeps
+ * clear of the middle.</li>
  * </ul>
  *
  * The numbers (speeds, timings, counts, scores) come from a {@link Tuning}. {@link #step} advances everything by a
@@ -141,7 +143,8 @@ public final class World {
   /**
    * Seconds until the next wave: the time left on the wave timer, or, once every rock is gone, until the next wave
    * comes after clearing. Infinite if there is no ship or the timer is off and rocks are left. The wave timer does not
-   * run down while the next ship is on its way.
+   * run down while the next ship is on its way, and stays at 0 while the next wave waits for a crowded arena to thin
+   * out ({@code waves.crowdLimit}).
    */
   public float nextWaveIn() {
     if (this.ship == null) {
@@ -468,6 +471,11 @@ public final class World {
       this.waveTimer -= dt;
     }
     if (this.waveTimer <= 0f) {
+      if (crowded() || !this.ship.alive) {
+        // held at 0 while the arena is crowded (and, as ever, while the next ship is on its way)
+        this.waveTimer = 0f;
+        return;
+      }
       // time's up: the next wave comes on top of whatever rocks are left
       this.nextWaveIn = -1f;
       startWave(this.wave + 1);
@@ -484,6 +492,18 @@ public final class World {
       this.nextWaveIn = -1f;
       startWave(this.wave + 1);
     }
+  }
+
+  /** Whether the rocks left count more than {@code waves.crowdLimit} (a big rock 2, a small one 1). */
+  private boolean crowded() {
+    if (this.t.crowdLimit <= 0) {
+      return false;
+    }
+    int count = 0;
+    for (Asteroid a : this.asteroids) {
+      count += a.size == Asteroid.Size.BIG ? 2 : 1;
+    }
+    return count > this.t.crowdLimit;
   }
 
   private void startWave(int number) {
