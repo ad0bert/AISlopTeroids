@@ -51,6 +51,7 @@ There are three views; `V` switches between them in the game:
   turn. The crosshair is where the shots go.
 
 When your ship is hit, the view pulls back and you watch it break up; the next ship brings you back to your view.
+Until it does, the speed, hyperspace and laser readouts are hidden.
 
 Graphics quality (Low, Medium, High) is for slower computers: Medium blends see-through things more simply and makes
 fewer pieces, specks and sparks in explosions; Low also turns off the glow (bloom), edge smoothing, the ambient
