@@ -308,6 +308,93 @@ class WorldTest {
     assertEquals(T.waveInterval, w.nextWaveIn(), 0.15f, "the timer starts again with the new wave");
   }
 
+  /** A world on its wave timer's last second, with these rocks far from the ship (which cannot be hit). */
+  private static World crowdedBy(Tuning t, int big, int small) {
+    final var w = World.newGame(1L, t);
+    w.ship().invulnerable = 100000f;
+    w.clearAsteroids();
+    for (int i = 0; i < big + small; i++) {
+      // spread out on the far side, standing still: none touch, so the count stays as set
+      final float x = -t.arena + 6f + (i % 10) * 12f;
+      final float y = -t.arena + 6f + (i / 10) * 12f;
+      w.addAsteroid(i < big ? Asteroid.Size.BIG : Asteroid.Size.SMALL, new Vector3f(x, y, -t.arena + 6f),
+          new Vector3f());
+    }
+    run(w, t.waveInterval - 1f, Controls.NONE);
+    w.drainEvents();
+    return w;
+  }
+
+  @Test
+  void theTimedWaveWaitsWhileTheArenaIsCrowded() {
+    // 21 big rocks count 42: more than Normal's 40
+    final var w = crowdedBy(new Tuning(), 21, 0);
+    run(w, 1.1f, Controls.NONE);
+    assertEquals(1, w.wave(), "time's up, but the arena is crowded: the next wave waits");
+    assertEquals(0f, w.nextWaveIn(), "the countdown stays at 0, not below and not starting again");
+    run(w, 10f, Controls.NONE);
+    assertEquals(1, w.wave());
+    assertEquals(0f, w.nextWaveIn());
+    assertTrue(w.drainEvents().stream().noneMatch(e -> e instanceof GameEvent.WaveStarted));
+
+    // a big rock breaks in two small ones: 20 big and 2 small count 42, still crowded
+    final var rock = w.asteroids().getFirst();
+    w.ship().position.set(rock.position).add(0f, 0f, 20f);
+    w.step(DT, fireAt(new Vector3f(0f, 0f, -1f)));
+    run(w, 0.5f, Controls.NONE);
+    assertEquals(22, w.asteroids().size());
+    assertEquals(1, w.wave(), "42 is still above the limit");
+    // one small rock less: 41, still above
+    w.clearAsteroids();
+    for (int i = 0; i < 41; i++) {
+      w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(-T.arena + 6f + (i % 10) * 12f,
+          -T.arena + 6f + (i / 10) * 12f, -T.arena + 6f), new Vector3f());
+    }
+    w.step(DT, Controls.NONE);
+    assertEquals(1, w.wave(), "41 is above the limit");
+    // and one more gone: 40 is at the limit, so the wave comes at once, on top of the rocks left
+    w.clearAsteroids();
+    for (int i = 0; i < 40; i++) {
+      w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(-T.arena + 6f + (i % 10) * 12f,
+          -T.arena + 6f + (i / 10) * 12f, -T.arena + 6f), new Vector3f());
+    }
+    w.step(DT, Controls.NONE);
+    assertEquals(2, w.wave(), "at the limit: the held wave starts");
+    assertEquals(40 + T.firstWaveRocks + 1, w.asteroids().size());
+    assertTrue(w.drainEvents().contains(new GameEvent.WaveStarted(2)));
+    assertEquals(T.waveInterval, w.nextWaveIn(), 0.05f, "and the timer starts again");
+  }
+
+  @Test
+  void noCrowdLimitWithZero() {
+    final var t = new Tuning();
+    t.crowdLimit = 0;
+    final var w = crowdedBy(t, 30, 0);
+    run(w, 1.1f, Controls.NONE);
+    assertEquals(2, w.wave(), "no limit: the next wave comes on time, crowded or not");
+    assertEquals(30 + t.firstWaveRocks + 1, w.asteroids().size());
+  }
+
+  @Test
+  void belowTheCrowdLimitTheTimedWaveComesAsBefore() {
+    // 20 big rocks count 40: at the limit, so nothing changes against no limit at all
+    final var off = new Tuning();
+    off.crowdLimit = 0;
+    final var held = crowdedBy(new Tuning(), 20, 0);
+    final var free = crowdedBy(off, 20, 0);
+    run(held, 1.1f, Controls.NONE);
+    run(free, 1.1f, Controls.NONE);
+    assertEquals(2, held.wave());
+    assertEquals(free.asteroids().size(), held.asteroids().size());
+    for (int i = 0; i < free.asteroids().size(); i++) {
+      final var a = free.asteroids().get(i);
+      final var b = held.asteroids().get(i);
+      assertEquals(a.size, b.size);
+      assertEquals(a.position, b.position, "the same rocks for the same seed");
+      assertEquals(a.velocity, b.velocity);
+    }
+  }
+
   @Test
   void clearingAWaveStartsTheTimerAgain() {
     final var w = empty();
