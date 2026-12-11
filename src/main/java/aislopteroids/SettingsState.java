@@ -20,14 +20,23 @@ import engine.ui.Gui;
  */
 final class SettingsState implements GameState {
   /** The panel's width in a window {@link Hud#BASE_HEIGHT} high; it grows with the window, as the text does. */
-  private static final float PANEL_WIDTH = 420f;
+  static final float PANEL_WIDTH = 420f;
   /** The panel's text size, as a scale of {@link Hud#BASE_SIZE}. */
-  private static final float TEXT_SCALE = 1.15f;
+  static final float TEXT_SCALE = 1.15f;
   /** The size of the "O or Done to close" hint under the panel, as a scale of {@link Hud#BASE_SIZE}. */
   static final float HINT_SCALE = 1.1f;
+  /** The hint's text. */
+  static final String HINT = "O or Done to close";
+  /**
+   * The room between the hint's letters and the edges of the dark box behind it (sideways, up and down), in a window
+   * {@link Hud#BASE_HEIGHT} high. Up and down it stays well inside {@link #HINT_GAP}, so the box never touches the
+   * panel.
+   */
+  static final float HINT_PAD_X = 12f;
+  static final float HINT_PAD_Y = 3f;
   /** Padding inside the panel's widgets and between them, in a window {@link Hud#BASE_HEIGHT} high. */
-  private static final float PADDING = 7f;
-  private static final float SPACING = 5f;
+  static final float PADDING = 7f;
+  static final float SPACING = 5f;
   /** The gap before each section label ("Sound", "Screen") and before the Defaults / Done row. */
   private static final float SECTION_GAP = 6f;
   private static final float BUTTONS_GAP = 10f;
@@ -133,8 +142,11 @@ final class SettingsState implements GameState {
       this.done = true;
     }
     this.game.applyOptions(engine);
-    Hud.centered(ui, "O or Done to close", width, layout.hintTop(), HINT_SCALE * layout.shrink(), 0.88f, 0.9f,
-        0.95f, 1f);
+    final float hintScale = HINT_SCALE * layout.shrink();
+    final var box = hintBox(width, layout.hintTop(), Hud.width(ui, HINT, hintScale), Hud.lineHeight(ui, hintScale), z);
+    final var panel = g.style.panel; // the panel's own colour, so the title screen does not show through the letters
+    ui.drawRect(box[0], box[1], box[2], box[3], panel[0], panel[1], panel[2], panel[3]);
+    Hud.centered(ui, HINT, width, layout.hintTop(), hintScale, 0.88f, 0.9f, 0.95f, 1f);
   }
 
   /** The panel's widgets, editing {@code o}: Controls, Sound, Screen, then the Defaults / Done row. */
@@ -176,6 +188,18 @@ final class SettingsState implements GameState {
       click = Click.DONE;
     }
     return click;
+  }
+
+  /**
+   * The dark box behind the hint (x, y, width, height): the hint's text ({@code textWidth} by {@code lineHeight},
+   * centred in a window {@code width} pixels wide, its top at {@code hintTop}) with {@link #HINT_PAD_X} and
+   * {@link #HINT_PAD_Y} round it at zoom {@code z}.
+   */
+  static float[] hintBox(int width, float hintTop, float textWidth, float lineHeight, float z) {
+    final float padX = HINT_PAD_X * z;
+    final float padY = HINT_PAD_Y * z;
+    return new float[] { (width - textWidth) / 2f - padX, hintTop - padY, textWidth + 2f * padX,
+        lineHeight + 2f * padY };
   }
 
   /** Shrinks come in steps of 0.02 (see {@link #layout}); this names the step. */

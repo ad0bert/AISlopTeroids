@@ -35,7 +35,8 @@ moving the mouse right still turns the view to the right. There is no roll contr
 
 The options panel (`O`) has mouse sensitivity, inverted mouse Y, gamepad rumble, volume, effects volume, ambience
 volume, fullscreen, vsync, graphics quality, the radar, the view and the threat warning ("Markers and sound", "Sound
-only" or "Off"). Changes take effect at once and are saved in your user config directory.
+only" or "Off"). Changes take effect at once and are saved in your user config directory. `O` again or Done closes
+it, as the hint on a dark strip under the panel says (readable on small windows too).
 
 There are three views; `V` switches between them in the game:
 
