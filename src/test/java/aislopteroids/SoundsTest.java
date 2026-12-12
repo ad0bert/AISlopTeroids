@@ -46,4 +46,18 @@ class SoundsTest {
     assertTrue(peak > Short.MAX_VALUE * 0.15, "peak " + peak);
     assertTrue(Math.abs(s[0]) < peak * 0.05 && Math.abs(s[s.length - 1]) < peak * 0.05, "silent at both ends");
   }
+
+  /** The shield-down tone is short, soft, and starts and ends at silence. */
+  @Test
+  void theShieldDownToneIsShortSoftAndClickFree() {
+    final var data = Sounds.shieldDown();
+    final short[] s = data.samples();
+    assertTrue(data.frames() < data.sampleRate() * 0.6f, "frames: " + data.frames());
+    int peak = 0;
+    for (short v : s) {
+      peak = Math.max(peak, Math.abs(v));
+    }
+    assertTrue(peak > Short.MAX_VALUE * 0.1 && peak < Short.MAX_VALUE * 0.5, "soft: peak " + peak);
+    assertTrue(Math.abs(s[0]) < peak * 0.05 && Math.abs(s[s.length - 1]) < peak * 0.05, "silent at both ends");
+  }
 }

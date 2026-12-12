@@ -1,5 +1,6 @@
 package aislopteroids;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -130,6 +131,21 @@ class HeadlessGameTest {
     ship.invulnerable = 0f;
     e.runTicks(2);
     assertFalse(((List<?>) field(play, "threats")).isEmpty(), "the rock on its way is warned of");
+  }
+
+  @Test
+  void theShieldGoingDownIsMarkedInTheGame() throws ReflectiveOperationException {
+    System.setProperty("aislopteroids.autopilot", "true");
+    final var e = start();
+    e.runTicks(STEPS_PER_SECOND / 2);
+    final var play = (PlayState) e.states().current();
+    final var world = (World) field(play, "world");
+    world.clearAsteroids(); // nothing to lose the ship to before its shield is down
+    assertEquals(Float.NEGATIVE_INFINITY, (float) field(play, "shieldDownAt"), "still shielded");
+    e.runTicks((int) (world.tuning().shieldTime * STEPS_PER_SECOND));
+    assertTrue(world.ship().alive && world.ship().canBeHit());
+    final float at = (float) field(play, "shieldDownAt");
+    assertTrue(Float.isFinite(at) && at > 0f, "the moment the shield went down: " + at);
   }
 
   @Test

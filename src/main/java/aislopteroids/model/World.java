@@ -215,7 +215,11 @@ public final class World {
       }
       return;
     }
+    final boolean shielded = s.invulnerable > 0f;
     s.invulnerable = Math.max(0f, s.invulnerable - dt);
+    if (shielded && s.invulnerable <= 0f) {
+      this.events.add(new GameEvent.ShieldDown());
+    }
     if (c.hyperspace() && s.hyperspaceCooldown <= 0f) {
       // anywhere at all: away from trouble, or into worse
       final var from = new Vector3f(s.position);
@@ -664,9 +668,11 @@ public final class World {
     this.events.add(new GameEvent.BossAppeared(new Vector3f(b.position), kind));
   }
 
-  private void destroyShip(GameEvent.Cause cause) {
+  /** Loses the ship to {@code cause}; package-private for tests. */
+  void destroyShip(GameEvent.Cause cause) {
     final var s = this.ship;
     s.alive = false;
+    s.invulnerable = 0f; // a lost ship's shield does not go down later: the next ship has its own
     s.respawnIn = this.t.respawnDelay;
     s.velocity.zero();
     this.lives--;

@@ -102,6 +102,35 @@ final class Sounds {
     return AudioData.mono(RATE, out);
   }
 
+  /**
+   * A soft falling two-note tone, low and round: the ship's shield is down. Sine tones only, far below the warning's
+   * high pips and without the hyperspace jump's noise.
+   */
+  static AudioData shieldDown() {
+    final float seconds = 0.45f;
+    final int n = (int) (RATE * seconds);
+    final float[] out = new float[n];
+    final float[] notes = { 587.33f, 440f };
+    final float second = 0.14f;
+    for (int i = 0; i < n; i++) {
+      final float t = (float) i / RATE;
+      float v = 0f;
+      for (int k = 0; k < notes.length; k++) {
+        final float start = k * second;
+        if (t >= start) {
+          final float local = t - start;
+          // a quick swell, then a smooth decay: no hard edge to make it sound like an alarm
+          final float swell = Math.min(1f, local / 0.02f);
+          v += (float) (swell * Math.exp(-local * 9) * (Math.sin(2 * Math.PI * notes[k] * local)
+              + 0.15 * Math.sin(4 * Math.PI * notes[k] * local)));
+        }
+      }
+      // down to silence at the end, so it does not click
+      out[i] = 0.22f * v * Math.min(1f, (seconds - t) / 0.05f);
+    }
+    return AudioData.mono(RATE, out);
+  }
+
   /** Two alternating tones: the boss has arrived. */
   static AudioData alarm() {
     final int n = (int) (RATE * 0.9f);

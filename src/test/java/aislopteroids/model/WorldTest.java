@@ -181,6 +181,57 @@ class WorldTest {
     assertEquals(T.lives - 1, w.lives());
   }
 
+  private static long shieldDowns(List<GameEvent> events) {
+    return events.stream().filter(e -> e instanceof GameEvent.ShieldDown).count();
+  }
+
+  @Test
+  void theShieldGoingDownIsAnEventOncePerShip() {
+    final var w = World.newGame(1L);
+    w.clearAsteroids();
+    w.drainEvents();
+    run(w, T.shieldTime - 0.1f, Controls.NONE);
+    assertEquals(0, shieldDowns(w.drainEvents()), "still shielded");
+    run(w, 0.2f, Controls.NONE);
+    assertEquals(0f, w.ship().invulnerable);
+    assertEquals(1, shieldDowns(w.drainEvents()), "the moment it ran out");
+    run(w, 5f, Controls.NONE);
+    assertEquals(0, shieldDowns(w.drainEvents()), "only once");
+
+    // the next ship has its own shield, and its own moment
+    w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(), new Vector3f());
+    w.step(DT, Controls.NONE);
+    assertFalse(w.ship().alive);
+    run(w, T.respawnDelay + T.shieldTime + 1f, Controls.NONE);
+    assertTrue(w.ship().alive);
+    assertEquals(1, shieldDowns(w.drainEvents()));
+  }
+
+  @Test
+  void aShipLostWhileShieldedHasNoShieldDown() {
+    final var w = World.newGame(1L);
+    w.clearAsteroids();
+    w.drainEvents();
+    run(w, 0.5f, Controls.NONE);
+    // nothing can hit a shielded ship today; should something ever destroy one, its shield does not "go down" later
+    w.destroyShip(GameEvent.Cause.ROCK);
+    assertFalse(w.ship().alive);
+    run(w, T.respawnDelay - 0.1f, Controls.NONE);
+    assertFalse(w.ship().alive, "still on its way");
+    assertEquals(0, shieldDowns(w.drainEvents()));
+  }
+
+  @Test
+  void noShieldMeansNoShieldDown() {
+    final var tuning = new Tuning();
+    tuning.shieldTime = 0f;
+    final var w = World.newGame(1L, tuning);
+    w.clearAsteroids();
+    run(w, 2f, Controls.NONE);
+    assertTrue(w.ship().canBeHit());
+    assertEquals(0, shieldDowns(w.drainEvents()));
+  }
+
   /** A world whose ship was just destroyed, with nothing else in it. */
   private static World shipLost() {
     final var w = empty();

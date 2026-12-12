@@ -55,6 +55,10 @@ final class PlayState extends LevelState {
   private GameEvent.Cause lostTo;
   private float flash;
   private float warpFlash;
+  /** When the ship's shield last went down, for the brief "SHIELD DOWN" under the crosshair. */
+  private float shieldDownAt = Float.NEGATIVE_INFINITY;
+  /** Seconds "SHIELD DOWN" stays under the crosshair. */
+  static final float SHIELD_DOWN_SHOWN = 1f;
   /** Where the player looks and fires: the ship's turn. In the first-person views it is the camera's too. */
   private final Quaternionf aim = new Quaternionf();
   /** The player's ship from inside: child of the camera, hidden while the ship is gone or in another view. */
@@ -322,6 +326,7 @@ final class PlayState extends LevelState {
         }
       }
       case GameEvent.ShipRespawned r -> this.messages.respawned();
+      case GameEvent.ShieldDown d -> this.shieldDownAt = this.time;
       case GameEvent.GameOver g -> engine.states().push(new GameOverState(this.game, this, g.score(),
           this.world.wave(), this.difficulty, this.custom, this.lostTo));
       default -> {
@@ -467,6 +472,26 @@ final class PlayState extends LevelState {
     return "SHIP LOST: " + cause.text.toUpperCase(java.util.Locale.ROOT);
   }
 
+  /**
+   * What the HUD says under the crosshair about the shield, or null for nothing: the whole seconds left, rounded up,
+   * while it is on ({@code left} seconds), and "SHIELD DOWN" for {@link #SHIELD_DOWN_SHOWN} seconds after it ran out
+   * ({@code sinceDown} seconds ago).
+   */
+  static String shieldLabel(boolean alive, float left, float sinceDown) {
+    if (!alive) {
+      return null;
+    }
+    if (left > 0f) {
+      return "SHIELD " + (int) Math.ceil(left);
+    }
+    return sinceDown >= 0f && sinceDown < SHIELD_DOWN_SHOWN ? "SHIELD DOWN" : null;
+  }
+
+  /** Whether the shield countdown blinks: only in its last second, steady before. */
+  static boolean shieldBlinks(float left) {
+    return left > 0f && left <= 1f;
+  }
+
   private void say(String text, float seconds) {
     this.messages.say(text, seconds, this.time);
   }
@@ -508,8 +533,9 @@ final class PlayState extends LevelState {
     final int ships = Math.max(0, this.world.lives());
     final var lives = "SHIPS " + (ships > 6 ? "▲ x" + ships : "▲ ".repeat(ships).trim());
     Hud.text(ui, lives, width - Hud.width(ui, lives, 1.6f) - 16f, 14f, 1.6f, 0.6f, 1f, 0.8f, 1f);
-    if (ship.alive && ship.invulnerable > 0f && ((int) (this.time * 6) % 2 == 0)) {
-      Hud.centered(ui, "SHIELD", width, height / 2f + 24f, 1.1f, 0.6f, 1f, 0.8f, 0.9f);
+    final var shield = shieldLabel(ship.alive, ship.invulnerable, this.time - this.shieldDownAt);
+    if (shield != null && (!shieldBlinks(ship.invulnerable) || (int) (this.time * 6) % 2 == 0)) {
+      Hud.centered(ui, shield, width, height / 2f + 24f, 1.1f, 0.6f, 1f, 0.8f, 0.9f);
     }
     if (this.custom) {
       Hud.text(ui, "CUSTOM TUNING", 16f, 14f + Hud.lineHeight(ui, 1.6f) + Hud.lineHeight(ui, 1.1f) + 6f, 1f, 1f, 0.75f, 0.3f, 1f);
