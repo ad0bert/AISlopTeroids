@@ -329,8 +329,10 @@ class WorldTest {
   void theTimedWaveWaitsWhileTheArenaIsCrowded() {
     // 21 big rocks count 42: more than Normal's 40
     final var w = crowdedBy(new Tuning(), 21, 0);
+    assertFalse(w.waveHeld(), "crowded, but the timer has not run out yet");
     run(w, 1.1f, Controls.NONE);
     assertEquals(1, w.wave(), "time's up, but the arena is crowded: the next wave waits");
+    assertTrue(w.waveHeld(), "the HUD can tell the wave is held");
     assertEquals(0f, w.nextWaveIn(), "the countdown stays at 0, not below and not starting again");
     run(w, 10f, Controls.NONE);
     assertEquals(1, w.wave());
@@ -360,6 +362,7 @@ class WorldTest {
     }
     w.step(DT, Controls.NONE);
     assertEquals(2, w.wave(), "at the limit: the held wave starts");
+    assertFalse(w.waveHeld(), "no longer held once the wave started");
     assertEquals(40 + T.firstWaveRocks + 1, w.asteroids().size());
     assertTrue(w.drainEvents().contains(new GameEvent.WaveStarted(2)));
     assertEquals(T.waveInterval, w.nextWaveIn(), 0.05f, "and the timer starts again");
@@ -370,8 +373,10 @@ class WorldTest {
     final var t = new Tuning();
     t.crowdLimit = 0;
     final var w = crowdedBy(t, 30, 0);
+    assertFalse(w.waveHeld());
     run(w, 1.1f, Controls.NONE);
     assertEquals(2, w.wave(), "no limit: the next wave comes on time, crowded or not");
+    assertFalse(w.waveHeld(), "never held without a limit");
     assertEquals(30 + t.firstWaveRocks + 1, w.asteroids().size());
   }
 
@@ -385,6 +390,7 @@ class WorldTest {
     run(held, 1.1f, Controls.NONE);
     run(free, 1.1f, Controls.NONE);
     assertEquals(2, held.wave());
+    assertFalse(held.waveHeld(), "at the limit: not held");
     assertEquals(free.asteroids().size(), held.asteroids().size());
     for (int i = 0; i < free.asteroids().size(); i++) {
       final var a = free.asteroids().get(i);
@@ -393,6 +399,24 @@ class WorldTest {
       assertEquals(a.position, b.position, "the same rocks for the same seed");
       assertEquals(a.velocity, b.velocity);
     }
+  }
+
+  @Test
+  void aHeldWaveStaysHeldWhileTheNextShipIsOnItsWay() {
+    final var w = crowdedBy(new Tuning(), 21, 0);
+    run(w, 1.1f, Controls.NONE);
+    assertTrue(w.waveHeld());
+    // lose the ship to a small rock dropped on it (22 rocks count 43: still crowded)
+    w.ship().invulnerable = 0f;
+    w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(w.ship().position), new Vector3f());
+    w.step(DT, Controls.NONE);
+    assertFalse(w.ship().alive);
+    assertTrue(w.waveHeld(), "still held while the next ship is on its way");
+    assertEquals(0f, w.nextWaveIn());
+    run(w, T.respawnDelay + T.respawnMaxWait + 0.5f, Controls.NONE);
+    assertTrue(w.ship().alive, "the next ship is back");
+    assertEquals(1, w.wave());
+    assertTrue(w.waveHeld(), "and the wave is still held, the arena still crowded");
   }
 
   @Test

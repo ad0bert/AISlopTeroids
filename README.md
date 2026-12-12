@@ -74,8 +74,8 @@ The numbers below are for Normal.
   destroyed. The first wave has 10 big rocks, and each wave has one more. The next wave starts when you clear
   the rocks, or anyway 35 seconds after the last one started, on top of the rocks still left. The countdown to it shows
   next to the wave number, amber for the last 5 seconds. If you fall behind and more rocks than 40 are left when it
-  runs out (a big rock counts 2, a small one 1), the next wave waits, the countdown staying at 0, until you have
-  shot them down to 40. The countdown pauses while your next ship is on its way, and goes on
+  runs out (a big rock counts 2, a small one 1), the next wave waits, the HUD showing `NEXT WAVE HELD` in
+  steady amber instead of the countdown, until you have shot them down to 40. The countdown pauses while your next ship is on its way, and goes on
   once the ship is back; a wave that starts then because you cleared the rocks keeps clear of the middle, where the
   next ship appears.
 - **Enemy ship:** it appears every 20–35 seconds, a little sooner with every wave (down to 40% of that), darts
