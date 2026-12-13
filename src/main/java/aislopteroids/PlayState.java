@@ -518,7 +518,11 @@ final class PlayState extends LevelState {
     final float waveY = 14f + Hud.lineHeight(ui, 1.6f) + 2f;
     Hud.text(ui, waveLine, 16f, waveY, 1.1f, 0.75f, 0.8f, 0.9f, 1f);
     final float nextWave = this.world.nextWaveIn();
-    if (Float.isFinite(nextWave)) {
+    if (this.world.waveHeld()) {
+      // the timer ran out but the arena is crowded: the wave waits, in steady amber (no blinking for minutes)
+      final float nextX = 16f + Hud.width(ui, waveLine, 1.1f) + 30f;
+      Hud.text(ui, "NEXT WAVE HELD", nextX, waveY, 1.1f, 1f, 0.75f, 0.3f, 1f);
+    } else if (Float.isFinite(nextWave)) {
       // the wave timer: amber, then blinking, as the next wave closes in
       final int seconds = (int) Math.ceil(Math.max(0f, nextWave));
       final var next = "NEXT WAVE " + seconds;

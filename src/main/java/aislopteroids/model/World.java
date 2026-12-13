@@ -144,7 +144,7 @@ public final class World {
    * Seconds until the next wave: the time left on the wave timer, or, once every rock is gone, until the next wave
    * comes after clearing. Infinite if there is no ship or the timer is off and rocks are left. The wave timer does not
    * run down while the next ship is on its way, and stays at 0 while the next wave waits for a crowded arena to thin
-   * out ({@code waves.crowdLimit}).
+   * out ({@code waves.crowdLimit}, see {@link #waveHeld}).
    */
   public float nextWaveIn() {
     if (this.ship == null) {
@@ -154,6 +154,14 @@ public final class World {
       return this.nextWaveIn < 0f ? this.t.waveDelay : Math.min(this.nextWaveIn, this.waveTimer);
     }
     return this.waveTimer;
+  }
+
+  /**
+   * Whether the wave timer has run out but the next wave waits for a crowded arena to thin out
+   * ({@code waves.crowdLimit}); also while the next ship is on its way during such a hold.
+   */
+  public boolean waveHeld() {
+    return this.ship != null && this.waveTimer <= 0f && crowded();
   }
 
   /** Whether the next ship is due but waits for the middle to clear (at most {@code ship.respawnMaxWait}). */
