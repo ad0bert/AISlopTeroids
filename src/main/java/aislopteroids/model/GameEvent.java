@@ -66,6 +66,10 @@ public sealed interface GameEvent {
   record ShipRespawned() implements GameEvent {
   }
 
+  /** The ship's shield ran out while it was alive: from now on it can be hit. Once per ship, none for no shield. */
+  record ShieldDown() implements GameEvent {
+  }
+
   /** The score passed another {@code ship.extraLifeEvery} points. */
   record ExtraLife(int lives) implements GameEvent {
   }

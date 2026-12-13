@@ -89,7 +89,9 @@ The numbers below are for Normal.
   if you rammed the enemy ship) and stays until the next ship appears, other messages showing below it; the game-over
   screen names what destroyed your last ship. The next ship appears in the middle after 2 seconds, once no rock or
   enemy ship is within 25 m of it ("WAITING FOR A CLEAR SPACE" shows meanwhile); if the middle stays busy, it comes
-  anyway 5 seconds later. Every ship, the first one too, is shielded for 3 seconds.
+  anyway 5 seconds later. Every ship, the first one too, is shielded for 3 seconds. Under the crosshair the HUD counts
+  the shield down in whole seconds ("SHIELD 3", "SHIELD 2", "SHIELD 1", blinking in the last second); when it runs
+  out, a soft falling tone sounds and "SHIELD DOWN" shows for a second: from then on you can be hit.
 - **Hyperspace:** `E` jumps your ship to a random place in the arena and stops it. It gets you out of a tight spot,
   but you might come out somewhere worse, and it needs 8 seconds before the next jump.
 - **Difficulty:** Easy has fewer and slower rocks, 40 seconds between waves and a next wave that already waits above 30 rocks left, a slower enemy that aims worse and comes less often, scouts only from

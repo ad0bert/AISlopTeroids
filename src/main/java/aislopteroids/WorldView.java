@@ -506,6 +506,7 @@ final class WorldView {
       }
       case GameEvent.ShipRespawned r -> {
       }
+      case GameEvent.ShieldDown d -> audio.play2D(this.art.shieldDown, 0.6f, AudioBus.EFFECTS);
       case GameEvent.GameOver g -> {
       }
       case GameEvent.ExtraLife l -> audio.play2D(this.art.extraLife, 0.8f, AudioBus.EFFECTS);
