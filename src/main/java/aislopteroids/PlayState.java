@@ -487,6 +487,29 @@ final class PlayState extends LevelState {
     return sinceDown >= 0f && sinceDown < SHIELD_DOWN_SHOWN ? "SHIELD DOWN" : null;
   }
 
+  /**
+   * The next-wave label next to the wave number: {@code NEXT WAVE HELD (count/limit)} while the wave waits for a
+   * crowded arena to thin out, {@code NEXT WAVE WITH YOUR SHIP} while it waits only for the next ship, else the
+   * countdown in whole seconds rounded up; null if there is no countdown.
+   */
+  static String nextWaveLabel(boolean held, boolean withShip, int count, int limit, float nextWave) {
+    if (held) {
+      return "NEXT WAVE HELD (" + count + "/" + limit + ")";
+    }
+    if (withShip) {
+      return "NEXT WAVE WITH YOUR SHIP";
+    }
+    if (!Float.isFinite(nextWave)) {
+      return null;
+    }
+    return "NEXT WAVE " + (int) Math.ceil(Math.max(0f, nextWave));
+  }
+
+  /** Whether the next-wave label is steady amber (the wave waits) rather than the countdown's colours. */
+  static boolean nextWaveSteady(boolean held, boolean withShip) {
+    return held || withShip;
+  }
+
   /** Whether the shield countdown blinks: only in its last second, steady before. */
   static boolean shieldBlinks(float left) {
     return left > 0f && left <= 1f;
@@ -517,21 +540,22 @@ final class PlayState extends LevelState {
         + this.difficulty.label.toUpperCase(Locale.ROOT);
     final float waveY = 14f + Hud.lineHeight(ui, 1.6f) + 2f;
     Hud.text(ui, waveLine, 16f, waveY, 1.1f, 0.75f, 0.8f, 0.9f, 1f);
-    final float nextWave = this.world.nextWaveIn();
-    if (this.world.waveHeld()) {
-      // the timer ran out but the arena is crowded: the wave waits, in steady amber (no blinking for minutes)
+    final var next = nextWaveLabel(this.world.waveHeld(), this.world.waveWaitsForShip(), this.world.crowdCount(),
+        this.world.tuning().crowdLimit, this.world.nextWaveIn());
+    if (next != null) {
       final float nextX = 16f + Hud.width(ui, waveLine, 1.1f) + 30f;
-      Hud.text(ui, "NEXT WAVE HELD", nextX, waveY, 1.1f, 1f, 0.75f, 0.3f, 1f);
-    } else if (Float.isFinite(nextWave)) {
-      // the wave timer: amber, then blinking, as the next wave closes in
-      final int seconds = (int) Math.ceil(Math.max(0f, nextWave));
-      final var next = "NEXT WAVE " + seconds;
-      final float nextX = 16f + Hud.width(ui, waveLine, 1.1f) + 30f;
-      if (seconds <= 5) {
-        final float a = seconds <= 3 && (int) (this.time * 6) % 2 != 0 ? 0.45f : 1f;
-        Hud.text(ui, next, nextX, waveY, 1.1f, 1f, 0.75f, 0.3f, a);
+      if (nextWaveSteady(this.world.waveHeld(), this.world.waveWaitsForShip())) {
+        // the wave waits (crowded arena, or the next ship): steady amber, no blinking for minutes
+        Hud.text(ui, next, nextX, waveY, 1.1f, 1f, 0.75f, 0.3f, 1f);
       } else {
-        Hud.text(ui, next, nextX, waveY, 1.1f, 0.75f, 0.8f, 0.9f, 1f);
+        // the wave timer: amber, then blinking, as the next wave closes in
+        final int seconds = (int) Math.ceil(Math.max(0f, this.world.nextWaveIn()));
+        if (seconds <= 5) {
+          final float a = seconds <= 3 && (int) (this.time * 6) % 2 != 0 ? 0.45f : 1f;
+          Hud.text(ui, next, nextX, waveY, 1.1f, 1f, 0.75f, 0.3f, a);
+        } else {
+          Hud.text(ui, next, nextX, waveY, 1.1f, 0.75f, 0.8f, 0.9f, 1f);
+        }
       }
     }
     final int ships = Math.max(0, this.world.lives());

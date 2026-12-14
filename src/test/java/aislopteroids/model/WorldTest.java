@@ -384,6 +384,8 @@ class WorldTest {
     run(w, 1.1f, Controls.NONE);
     assertEquals(1, w.wave(), "time's up, but the arena is crowded: the next wave waits");
     assertTrue(w.waveHeld(), "the HUD can tell the wave is held");
+    assertEquals(42, w.crowdCount(), "21 big rocks count 42");
+    assertFalse(w.waveWaitsForShip());
     assertEquals(0f, w.nextWaveIn(), "the countdown stays at 0, not below and not starting again");
     run(w, 10f, Controls.NONE);
     assertEquals(1, w.wave());
@@ -463,11 +465,49 @@ class WorldTest {
     w.step(DT, Controls.NONE);
     assertFalse(w.ship().alive);
     assertTrue(w.waveHeld(), "still held while the next ship is on its way");
+    assertFalse(w.waveWaitsForShip(), "held by the crowd, not only by the ship");
     assertEquals(0f, w.nextWaveIn());
     run(w, T.respawnDelay + T.respawnMaxWait + 0.5f, Controls.NONE);
     assertTrue(w.ship().alive, "the next ship is back");
     assertEquals(1, w.wave());
     assertTrue(w.waveHeld(), "and the wave is still held, the arena still crowded");
+  }
+
+  @Test
+  void belowTheLimitATimedOutWaveWaitsForTheNextShip() {
+    final var w = crowdedBy(new Tuning(), 21, 0);
+    run(w, 1.1f, Controls.NONE);
+    assertTrue(w.waveHeld());
+    // lose the ship, and thin the arena out to the limit while the next ship is on its way
+    w.ship().invulnerable = 0f;
+    w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(w.ship().position), new Vector3f());
+    w.step(DT, Controls.NONE);
+    assertFalse(w.ship().alive);
+    w.clearAsteroids();
+    for (int i = 0; i < 20; i++) {
+      w.addAsteroid(Asteroid.Size.BIG, new Vector3f(-T.arena + 6f + (i % 10) * 12f,
+          -T.arena + 6f + (i / 10) * 12f, -T.arena + 6f), new Vector3f());
+    }
+    w.step(DT, Controls.NONE);
+    assertEquals(40, w.crowdCount());
+    assertFalse(w.waveHeld(), "at the limit: no longer held by the crowd");
+    assertTrue(w.waveWaitsForShip(), "but the wave waits for the next ship");
+    assertEquals(1, w.wave());
+    run(w, T.respawnDelay + T.respawnMaxWait + 0.5f, Controls.NONE);
+    assertTrue(w.ship().alive, "the next ship is back");
+    assertEquals(2, w.wave(), "and the wave starts as before");
+    assertFalse(w.waveWaitsForShip());
+  }
+
+  @Test
+  void noShipWaitWhileTheTimerRuns() {
+    final var w = crowdedBy(new Tuning(), 5, 0);
+    w.ship().invulnerable = 0f;
+    w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(w.ship().position), new Vector3f());
+    w.step(DT, Controls.NONE);
+    assertFalse(w.ship().alive);
+    assertTrue(w.nextWaveIn() > 0f);
+    assertFalse(w.waveWaitsForShip(), "the countdown, paused, as before");
   }
 
   @Test
