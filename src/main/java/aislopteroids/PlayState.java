@@ -391,7 +391,7 @@ final class PlayState extends LevelState {
           continue; // its red threat marker below says more; two labels on top of each other cannot be read
         }
         this.world.delta(eye, rock.position, toRock);
-        mark(ui, width, height, toRock, eye, 2f * rock.radius(), view, fov, "ROCK", 0.85f, 0.85f, 0.9f);
+        mark(ui, width, height, toRock, eye, 2f * rock.radius(), view, fov, "ROCK", 0, 0.85f, 0.85f, 0.9f);
       }
     }
     final var boss = this.world.boss();
@@ -402,7 +402,7 @@ final class PlayState extends LevelState {
       final float r = 1f;
       final float g = scout ? 0.7f : 0.3f;
       final float b = scout ? 0.15f : 0.25f;
-      mark(ui, width, height, toBoss, eye, boss.kind.radius * 1.5f, view, fov, name, r, g, b);
+      mark(ui, width, height, toBoss, eye, boss.kind.radius * 1.5f, view, fov, name, hitsShown(boss.health), r, g, b);
     }
     // what is about to hit: a red bracket on screen, else a red arrow at the edge pointing its way
     for (var threat : threats) {
@@ -430,10 +430,10 @@ final class PlayState extends LevelState {
   /**
    * Marks something {@code toNearest} away (the way to its nearest copy): brackets around every copy of it on screen,
    * beyond the arena's walls too (fainter as they fade out with the distance); and, only if none is on screen, an arrow
-   * at the edge of the screen pointing to the nearest one.
+   * at the edge of the screen pointing to the nearest one. {@code pips}: how many pips follow the label (0 for none).
    */
   private void mark(UiCanvas ui, int width, int height, Vector3f toNearest, Vector3f eye, float reach,
-      Quaternionf view, float fov, String name, float r, float g, float b) {
+      Quaternionf view, float fov, String name, int pips, float r, float g, float b) {
     final float arena = this.world.arena();
     final int n = WorldView.images(new Vector3f(eye).add(toNearest), eye, arena, reach, this.copies);
     final float start = WorldView.fadeStart(arena);
@@ -445,13 +445,21 @@ final class PlayState extends LevelState {
       final float d = to.length();
       final float t = Math.max(0f, Math.min(1f, (d - start) / (end - start)));
       final float alpha = 1f - t * t * (3f - 2f * t); // as the copy itself fades (shaders/far.frag)
-      if (alpha > 0.05f && Hud.brackets(ui, width, height, to, view, fov, label(name, d), r, g, b, alpha)) {
+      if (alpha > 0.05f && Hud.brackets(ui, width, height, to, view, fov, label(name, d), pips, r, g, b, alpha)) {
         seen = true;
       }
     }
     if (!seen) {
-      Hud.arrow(ui, width, height, toNearest, view, label(name, toNearest.length()), r, g, b);
+      Hud.arrow(ui, width, height, toNearest, view, label(name, toNearest.length()), pips, r, g, b);
     }
+  }
+
+  /**
+   * How many pips the enemy's marker shows: one per hit it still takes ({@code health}), or none if one more hit
+   * destroys it (a scout, or an enemy down to its last hit), as the marker alone says that.
+   */
+  static int hitsShown(int health) {
+    return health > 1 ? health : 0;
   }
 
   private static String label(String name, float distance) {

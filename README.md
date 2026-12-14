@@ -81,7 +81,8 @@ The numbers below are for Normal.
 - **Enemy ship:** it appears every 20–35 seconds, a little sooner with every wave (down to 40% of that), darts
   around, and fires at you twice a second. Its shots are slower than yours but accurate, so keep moving. Each hit is
   worth 100 points, and the third hit destroys it for 1000. It leaves after 25 seconds. A red marker on screen shows
-  where it is.
+  where it is, with a pip after its label for every hit it still takes (three at first, four on Hard; none once one
+  more hit destroys it), and so does its arrow at the edge when it is out of view.
 - **Scout:** from wave 5 on, about half the enemy ships are scouts instead: small, yellow and quick. It turns often, aims
   worse and fires less, and half the time it sees your shot coming and swerves. One hit destroys it, for 1500 points.
 - **Lives:** you have 3 ships, and every 10,000 points bring another. Touching a rock or the enemy ship, or being hit
