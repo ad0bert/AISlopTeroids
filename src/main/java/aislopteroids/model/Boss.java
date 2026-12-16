@@ -21,6 +21,8 @@ public final class Boss {
   public final Vector3f position = new Vector3f();
   public final Vector3f velocity = new Vector3f();
   public int health;
+  /** The hits it took when it appeared ({@code health} then), so the HUD can tell a damaged enemy from a scout. */
+  public int startHealth;
   /** Until it next picks a new direction, fires, and leaves. */
   public float turnTimer;
   public float fireTimer;

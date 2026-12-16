@@ -670,6 +670,7 @@ public final class World {
     b.position.set(best);
     final boolean scout = kind == Boss.Kind.SCOUT;
     b.health = scout ? this.t.scoutHealth : this.t.enemyHealth;
+    b.startHealth = b.health;
     b.timeLeft = scout ? this.t.scoutStay : this.t.enemyStay;
     b.fireTimer = scout ? this.t.scoutFireInterval : this.t.enemyFireInterval;
     this.boss = b;
