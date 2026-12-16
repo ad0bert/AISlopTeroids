@@ -76,7 +76,27 @@ final class Hud {
 
   /** A dark, see-through panel behind a block of text, so things moving behind it do not cut through the letters. */
   static void backing(UiCanvas ui, float x, float y, float w, float h) {
-    ui.drawRect(x, y, w, h, 0f, 0.01f, 0.03f, 0.65f);
+    backing(ui, x, y, w, h, 1f);
+  }
+
+  /** The dark panel as above, drawn {@code alpha} as strongly (for a marker that fades). */
+  static void backing(UiCanvas ui, float x, float y, float w, float h, float alpha) {
+    ui.drawRect(x, y, w, h, 0f, 0.01f, 0.03f, 0.65f * alpha);
+  }
+
+  /** How far the backing of a marker label reaches beyond the label (and its pips) to the left and right, in pixels. */
+  static final float LABEL_PAD_X = 4f;
+  /** How far the backing of a marker label reaches above and below the label, in pixels. */
+  static final float LABEL_PAD_Y = 2f;
+
+  /**
+   * The dark backing of a marker label whose text ({@code labelWidth} wide, a line {@code h} high) starts at
+   * {@code left, top} and is followed by {@code pips} pips: it covers the text and the pips with a small margin, so the
+   * label reads over the bright cockpit dashboard too. Returns {left, top, width, height}.
+   */
+  static float[] labelBacking(float left, float top, float labelWidth, int pips, float h) {
+    return new float[] { left - LABEL_PAD_X, top - LABEL_PAD_Y, labelWidth + pipsWidth(pips) + 2f * LABEL_PAD_X,
+        h + 2f * LABEL_PAD_Y };
   }
 
   static void crosshair(UiCanvas ui, int width, int height) {
@@ -149,7 +169,8 @@ final class Hud {
   }
 
   /**
-   * An arrow at the edge of the screen in the direction of something off screen (or behind), with its label.
+   * An arrow at the edge of the screen in the direction of something off screen (or behind), with its label on a dark
+   * backing.
    * {@code toTarget} is the way from the camera to it, {@code view} the camera's rotation.
    */
   static void arrow(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, String label, float r,
@@ -180,11 +201,15 @@ final class Hud {
       final float size = 8f - i * 1.5f;
       ui.drawRect(x + dx * t - size / 2f, y + dy * t - size / 2f, size, size, r, g, b, 0.9f);
     }
+    final float w = width(ui, label, 1f);
     final float h = lineHeight(ui, 1f);
-    final float[] at = arrowLabel(x, y, dx, dy, width(ui, label, 1f) + pipsWidth(pips), h, ARROW_LABELS);
+    final float[] size = labelBacking(0f, 0f, w, pips, h);
+    // the label is placed with its backing, so the backing too stays clear of the dots and of other labels
+    final float[] at = arrowLabel(x, y, dx, dy, size[2], size[3], ARROW_LABELS);
     ARROW_LABELS.add(at);
-    text(ui, label, at[0], at[1], 1f, r, g, b, 1f);
-    pips(ui, at[0] + width(ui, label, 1f), at[1], h, pips, r, g, b, 1f);
+    backing(ui, at[0], at[1], at[2], at[3], 1f);
+    text(ui, label, at[0] + LABEL_PAD_X, at[1] + LABEL_PAD_Y, 1f, r, g, b, 1f);
+    pips(ui, at[0] + LABEL_PAD_X + w, at[1] + LABEL_PAD_Y, h, pips, r, g, b, 1f);
   }
 
   /** The size of a pip (a small square after a label, e.g. one per hit an enemy still takes), in pixels. */
@@ -240,7 +265,13 @@ final class Hud {
   }
 
   /**
-   * Brackets around something and its label below, if it is on screen (returns whether it is).
+   * How far below the brackets their label starts, in pixels: more than {@link #LABEL_PAD_Y}, so the label's backing
+   * does not cover them.
+   */
+  static final float LABEL_GAP = 4f;
+
+  /**
+   * Brackets around something and its label below on a dark backing, if it is on screen (returns whether it is).
    * {@code alpha}: how strongly they are drawn (a copy beyond the arena's walls that fades with the distance).
    */
   static boolean brackets(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees,
@@ -270,9 +301,13 @@ final class Hud {
     corner(ui, x - s, y + s, 1, -1, r, g, b, alpha);
     corner(ui, x + s, y + s, -1, -1, r, g, b, alpha);
     final float w = width(ui, label, 1f);
+    final float h = lineHeight(ui, 1f);
     final float left = x - (w + pipsWidth(pips)) / 2f;
-    text(ui, label, left, y + s + 4f, 1f, r, g, b, alpha);
-    pips(ui, left + w, y + s + 4f, lineHeight(ui, 1f), pips, r, g, b, alpha);
+    final float top = y + s + LABEL_GAP;
+    final float[] box = labelBacking(left, top, w, pips, h);
+    backing(ui, box[0], box[1], box[2], box[3], alpha); // below the brackets, which end at y + s
+    text(ui, label, left, top, 1f, r, g, b, alpha);
+    pips(ui, left + w, top, h, pips, r, g, b, alpha);
     return true;
   }
 
