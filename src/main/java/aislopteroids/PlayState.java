@@ -308,7 +308,8 @@ final class PlayState extends LevelState {
         rammedFor = (b.kind() == Boss.Kind.SCOUT ? "SCOUT" : "ENEMY SHIP") + " DESTROYED  +" + b.points();
         say(rammedFor, 2.5f);
       }
-      case GameEvent.BossLeft b -> say("The enemy ship left", 2f);
+      case GameEvent.BossLeaving b -> say(leaving(b.kind()), 2f);
+      case GameEvent.BossLeft b -> say(left(b.kind()), 2f);
       case GameEvent.ExtraLife l -> say("EXTRA SHIP!", 2.5f);
       case GameEvent.Hyperspace h -> this.warpFlash = 1f;
       case GameEvent.ShipDestroyed s -> {
@@ -465,6 +466,16 @@ final class PlayState extends LevelState {
   static Quaternionf aim(Vector3f direction, Vector3f up) {
     // the view rotation turns the direction to -z; the camera's own rotation is its inverse
     return new Quaternionf().lookAlong(new Vector3f(direction).normalize(), up).conjugate();
+  }
+
+  /** The news that an enemy ship of this kind is about to leave. */
+  static String leaving(Boss.Kind kind) {
+    return (kind == Boss.Kind.SCOUT ? "SCOUT" : "ENEMY SHIP") + " LEAVING";
+  }
+
+  /** The news that an enemy ship of this kind left. */
+  static String left(Boss.Kind kind) {
+    return kind == Boss.Kind.SCOUT ? "THE SCOUT LEFT" : "THE ENEMY SHIP LEFT";
   }
 
   /** The message while the next ship comes, e.g. "SHIP LOST: HIT BY A ROCK". */

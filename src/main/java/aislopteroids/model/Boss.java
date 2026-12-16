@@ -25,6 +25,8 @@ public final class Boss {
   public float turnTimer;
   public float fireTimer;
   public float timeLeft;
+  /** Whether the time for {@link GameEvent.BossLeaving} has come (sent or, with no ship to see it, skipped). */
+  public boolean leavingTold;
 
   public Boss() {
     this(Kind.BIG);
