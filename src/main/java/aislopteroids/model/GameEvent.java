@@ -34,7 +34,15 @@ public sealed interface GameEvent {
   record BossDestroyed(Vector3f position, Boss.Kind kind, int points, Vector3f velocity) implements GameEvent {
   }
 
-  record BossLeft() implements GameEvent {
+  /**
+   * The enemy ship of this kind has {@link World#LEAVING_WARNING} seconds left before it leaves (or less, if it came
+   * for a shorter stay). Once per visit; none if it is destroyed first, or while the player's ship is lost.
+   */
+  record BossLeaving(Boss.Kind kind) implements GameEvent {
+  }
+
+  /** The enemy ship of this kind left the arena: its time was up. */
+  record BossLeft(Boss.Kind kind) implements GameEvent {
   }
 
   /** The ship was lost, here, to {@code cause}. */

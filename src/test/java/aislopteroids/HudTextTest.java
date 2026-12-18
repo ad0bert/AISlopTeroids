@@ -10,7 +10,17 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import aislopteroids.model.Boss;
+
 class HudTextTest {
+  @Test
+  void theLeavingAndLeftMessagesNameTheKindOfEnemyShip() {
+    assertEquals("ENEMY SHIP LEAVING", PlayState.leaving(Boss.Kind.BIG));
+    assertEquals("SCOUT LEAVING", PlayState.leaving(Boss.Kind.SCOUT));
+    assertEquals("THE ENEMY SHIP LEFT", PlayState.left(Boss.Kind.BIG));
+    assertEquals("THE SCOUT LEFT", PlayState.left(Boss.Kind.SCOUT));
+  }
+
   @Test
   void textGrowsWithTheWindowButNeverShrinks() {
     assertEquals(1f, Hud.zoomFor(720));

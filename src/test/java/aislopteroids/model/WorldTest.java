@@ -680,7 +680,101 @@ class WorldTest {
     w.ship().invulnerable = 1000f;
     run(w, T.enemyStay + 0.1f, Controls.NONE);
     assertNull(w.boss());
-    assertTrue(w.drainEvents().stream().anyMatch(e -> e instanceof GameEvent.BossLeft));
+    assertTrue(w.drainEvents().contains(new GameEvent.BossLeft(Boss.Kind.BIG)));
+  }
+
+  private static long leaving(List<GameEvent> events) {
+    return events.stream().filter(e -> e instanceof GameEvent.BossLeaving).count();
+  }
+
+  @Test
+  void eachKindWarnsOnceFiveSecondsBeforeItLeavesAndNamesItselfWhenItLeaves() {
+    for (var kind : Boss.Kind.values()) {
+      final var w = empty();
+      final var boss = w.summon(kind);
+      w.ship().invulnerable = 1000f;
+      w.drainEvents();
+      final float stay = kind == Boss.Kind.SCOUT ? T.scoutStay : T.enemyStay;
+      assertEquals(stay, boss.timeLeft, 1e-4f);
+      float time = 0f;
+      float warnedAt = -1f;
+      float leftAt = -1f;
+      int warnings = 0;
+      while (time < stay + 1f) {
+        w.step(DT, Controls.NONE);
+        time += DT;
+        for (var e : w.drainEvents()) {
+          if (e instanceof GameEvent.BossLeaving l) {
+            assertEquals(kind, l.kind());
+            warnings++;
+            warnedAt = time;
+          } else if (e instanceof GameEvent.BossLeft l) {
+            assertEquals(kind, l.kind(), "a scout never leaves as the enemy ship");
+            leftAt = time;
+          }
+        }
+      }
+      assertEquals(1, warnings, kind + ": exactly one warning for the visit");
+      assertEquals(stay - World.LEAVING_WARNING, warnedAt, 2 * DT, kind + ": at 5 seconds left");
+      assertEquals(stay, leftAt, 2 * DT, kind + ": then it left");
+      assertNull(w.boss());
+    }
+  }
+
+  @Test
+  void anEnemyShipComingForLessThanFiveSecondsWarnsAtOnce() {
+    final var t = new Tuning();
+    t.enemyStay = 3f;
+    t.scoutStay = 2f;
+    for (var kind : Boss.Kind.values()) {
+      final var w = World.newGame(5L, t);
+      w.clearAsteroids();
+      w.summon(kind);
+      w.ship().invulnerable = 1000f;
+      w.drainEvents();
+      w.step(DT, Controls.NONE);
+      assertEquals(List.of(new GameEvent.BossLeaving(kind)), w.drainEvents().stream()
+          .filter(e -> e instanceof GameEvent.BossLeaving).toList(), kind + ": warned on the first step");
+      run(w, 3.5f, Controls.NONE);
+      final var rest = w.drainEvents();
+      assertEquals(0, leaving(rest), "only once");
+      assertTrue(rest.contains(new GameEvent.BossLeft(kind)));
+    }
+  }
+
+  @Test
+  void anEnemyShipDestroyedBeforeTheFiveSecondMarkGivesNoWarning() {
+    final var w = empty();
+    final var boss = w.summonBoss();
+    boss.position.set(0f, 0f, -20f);
+    boss.velocity.zero();
+    boss.turnTimer = 100f;
+    boss.health = 1;
+    w.ship().invulnerable = 1000f;
+    w.step(DT, fireAt(new Vector3f(0f, 0f, -1f)));
+    run(w, 1f, Controls.NONE);
+    assertNull(w.boss(), "shot down");
+    run(w, T.enemyStay, Controls.NONE);
+    final var events = w.drainEvents();
+    assertTrue(events.stream().anyMatch(e -> e instanceof GameEvent.BossDestroyed));
+    assertEquals(0, leaving(events), "nothing left to warn of");
+    assertFalse(events.stream().anyMatch(e -> e instanceof GameEvent.BossLeft));
+  }
+
+  @Test
+  void noWarningWhileTheShipIsLostAtTheFiveSecondMark() {
+    final var w = empty();
+    final var boss = w.summonBoss();
+    boss.timeLeft = World.LEAVING_WARNING + 0.5f;
+    w.destroyShip(GameEvent.Cause.ROCK);
+    w.drainEvents();
+    run(w, 1f, Controls.NONE);
+    assertFalse(w.ship().alive, "still on its way");
+    assertEquals(0, leaving(w.drainEvents()));
+    run(w, World.LEAVING_WARNING, Controls.NONE);
+    final var events = w.drainEvents();
+    assertEquals(0, leaving(events), "not later either, when the next ship is out");
+    assertTrue(events.contains(new GameEvent.BossLeft(Boss.Kind.BIG)));
   }
 
   @Test

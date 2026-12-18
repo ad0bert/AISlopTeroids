@@ -41,6 +41,8 @@ public final class World {
   public static final float BULLET_RADIUS = 0.3f;
   public static final float BOSS_RADIUS = 2.4f;
   public static final float SCOUT_RADIUS = 1.728f;
+  /** Seconds before an enemy ship leaves that {@link GameEvent.BossLeaving} warns of it. */
+  public static final float LEAVING_WARNING = 5f;
   /** Random tries to place a new rock or enemy ship before it takes the best try (cramped custom tuning). */
   static final int SPAWN_TRIES = 1000;
   /** Of those, how many must also keep a new rock clear of the other rocks. */
@@ -324,8 +326,14 @@ public final class World {
     if (b.timeLeft <= 0f) {
       this.boss = null;
       this.bossDelay = enemyWait();
-      this.events.add(new GameEvent.BossLeft());
+      this.events.add(new GameEvent.BossLeft(b.kind));
       return;
+    }
+    if (!b.leavingTold && b.timeLeft <= LEAVING_WARNING) {
+      b.leavingTold = true;
+      if (this.ship != null && this.ship.alive && !this.gameOver) { // a lost ship's message stays instead
+        this.events.add(new GameEvent.BossLeaving(b.kind));
+      }
     }
     final float speed = scout ? this.t.scoutSpeed : this.t.enemySpeed;
     b.turnTimer -= dt;

@@ -502,6 +502,8 @@ final class WorldView {
         this.rumble.shake(1f, 0.8f, 0.7f, this.time);
       }
       case GameEvent.WaveStarted w -> audio.play2D(this.art.chime, 0.7f, AudioBus.EFFECTS);
+      case GameEvent.BossLeaving l -> {
+      }
       case GameEvent.BossLeft l -> {
       }
       case GameEvent.ShipRespawned r -> {

@@ -82,12 +82,14 @@ The numbers below are for Normal.
   next ship appears.
 - **Enemy ship:** it appears every 20–35 seconds, a little sooner with every wave (down to 40% of that), darts
   around, and fires at you twice a second. Its shots are slower than yours but accurate, so keep moving. Each hit is
-  worth 100 points, and the third hit destroys it for 1000. It leaves after 25 seconds. A red marker on screen shows
-  where it is, with a pip after its label for every hit it still takes (three at first, four on Hard), counting down
-  to one pip at its last hit, and so does its arrow at the edge when it is out of view. An enemy that one hit destroys
-  from the start (a scout) has no pips.
+  worth 100 points, and the third hit destroys it for 1000. It leaves after 25 seconds: "ENEMY SHIP LEAVING" shows
+  5 seconds before, and "THE ENEMY SHIP LEFT" once it is gone. A red marker on screen shows where it is, with a pip
+  after its label for every hit it still takes (three at first, four on Hard), counting down to one pip at its last
+  hit, and so does its arrow at the edge when it is out of view. An enemy that one hit destroys from the start (a
+  scout) has no pips.
 - **Scout:** from wave 5 on, about half the enemy ships are scouts instead: small, yellow and quick. It turns often, aims
   worse and fires less, and half the time it sees your shot coming and swerves. One hit destroys it, for 1500 points.
+  It leaves after 15 seconds, with "SCOUT LEAVING" 5 seconds before and "THE SCOUT LEFT" after.
 - **Lives:** you have 3 ships, and every 10,000 points bring another. Touching a rock or the enemy ship, or being hit
   by its shot, costs one; the message says what got you (for example "SHIP LOST: HIT BY A ROCK", with the points
   if you rammed the enemy ship) and stays until the next ship appears, other messages showing below it; the game-over
