@@ -961,6 +961,104 @@ class WorldTest {
     assertTrue(w.drainEvents().stream().anyMatch(e -> e instanceof GameEvent.Hyperspace), "ready again");
   }
 
+  private static final Controls JUMP = new Controls(new Vector3f(), new Vector3f(0f, 0f, -1f), false, true);
+
+  /** Jumps once, with the cooldown skipped, and returns where the ship came out. */
+  private static Vector3f jumpNow(World w) {
+    w.ship().hyperspaceCooldown = 0f;
+    w.step(DT, JUMP);
+    final var hyper = w.drainEvents().stream().filter(e -> e instanceof GameEvent.Hyperspace)
+        .map(e -> (GameEvent.Hyperspace) e).findFirst().orElseThrow(() -> new AssertionError("no jump"));
+    assertEquals(hyper.to(), w.ship().position, "the event tells where the ship is");
+    return hyper.to();
+  }
+
+  /** The wrap-around distance from p to the nearest surface of the given rocks and enemy ship. */
+  private static float clearance(Vector3f p, List<Vector3f> rocks, List<Float> radii, Vector3f enemy, float enemyRadius,
+      float arena) {
+    float nearest = World.delta(p, enemy, new Vector3f(), arena).length() - enemyRadius;
+    for (int i = 0; i < rocks.size(); i++) {
+      nearest = Math.min(nearest, World.delta(p, rocks.get(i), new Vector3f(), arena).length() - radii.get(i));
+    }
+    return nearest;
+  }
+
+  @Test
+  void hyperspaceNeverComesOutInsideARockOrTheEnemyShip() {
+    final var w = empty();
+    final var r = new java.util.Random(73L);
+    for (int i = 0; i < 150; i++) {
+      final var size = i % 3 == 0 ? Asteroid.Size.SMALL : Asteroid.Size.BIG;
+      final var p = new Vector3f(r.nextFloat(), r.nextFloat(), r.nextFloat()).mul(2f * T.arena).sub(T.arena, T.arena,
+          T.arena);
+      w.addAsteroid(size, p, new Vector3f()); // still: where they are before the step is where they are at the jump
+    }
+    final var enemy = w.summonBoss();
+    int nearEnemy = 0;
+    for (int jump = 0; jump < 1000; jump++) {
+      w.ship().invulnerable = 1000f;
+      enemy.timeLeft = 1000f;
+      final var rocks = w.asteroids().stream().map(a -> new Vector3f(a.position)).toList();
+      final var radii = w.asteroids().stream().map(Asteroid::radius).toList();
+      final var enemyAt = new Vector3f(enemy.position);
+      final var landed = jumpNow(w);
+      final float clear = clearance(landed, rocks, radii, enemyAt, enemy.radius(), T.arena);
+      assertTrue(clear >= World.HYPERSPACE_CLEARANCE,
+          "jump " + jump + " came out " + clear + " m from a rock's or the enemy's surface");
+      for (int i = 0; i < 3; i++) {
+        assertTrue(Math.abs(landed.get(i)) <= T.arena);
+      }
+      if (World.delta(landed, enemyAt, new Vector3f(), T.arena).length() < 40f) {
+        nearEnemy++;
+      }
+      assertEquals(0f, w.ship().velocity.length(), 1e-4f, "it comes out standing still");
+      assertEquals(T.hyperspaceCooldown, w.ship().hyperspaceCooldown, 1e-4f, "the cooldown starts");
+      assertTrue(w.ship().alive);
+    }
+    assertTrue(nearEnemy > 0, "still random: it may come out next to trouble");
+  }
+
+  @Test
+  void aJumpIntoAFullArenaStillHappensAndTakesTheClearestTry() {
+    final var t = new Tuning();
+    t.arena = 40f;
+    final var w = World.newGame(5L, t);
+    w.clearAsteroids();
+    // big rocks on a grid 20 m apart: no point is more than 17.3 m from a centre, so none is 15 m from a surface
+    final List<Vector3f> rocks = new java.util.ArrayList<>();
+    final List<Float> radii = new java.util.ArrayList<>();
+    for (float x = -30f; x <= 30f; x += 20f) {
+      for (float y = -30f; y <= 30f; y += 20f) {
+        for (float z = -30f; z <= 30f; z += 20f) {
+          final var a = w.addAsteroid(Asteroid.Size.BIG, new Vector3f(x, y, z), new Vector3f());
+          rocks.add(new Vector3f(a.position));
+          radii.add(a.radius());
+        }
+      }
+    }
+    final var far = new Vector3f(1000f); // no enemy ship: compare with a point nothing is near
+    final var r = new java.util.Random(2L);
+    double landedSum = 0;
+    double randomSum = 0;
+    final int jumps = 300;
+    for (int jump = 0; jump < jumps; jump++) {
+      w.ship().invulnerable = 1000f;
+      final var landed = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> jumpNow(w), "no hang");
+      final float clear = clearance(landed, rocks, radii, far, 0f, t.arena);
+      assertTrue(clear < World.HYPERSPACE_CLEARANCE, "the arena really is full");
+      assertTrue(clear > 0f, "outside every rock");
+      assertEquals(0f, w.ship().velocity.length(), 1e-4f);
+      assertEquals(t.hyperspaceCooldown, w.ship().hyperspaceCooldown, 1e-4f);
+      landedSum += clear;
+      final var random = new Vector3f(r.nextFloat(), r.nextFloat(), r.nextFloat()).mul(2f * t.arena).sub(t.arena,
+          t.arena, t.arena);
+      randomSum += clearance(random, rocks, radii, far, 0f, t.arena);
+    }
+    // the best of 20 tries is far clearer than one random point, which is how the jump picked before
+    assertTrue(landedSum / jumps > randomSum / jumps + 2.0,
+        "average clearance " + landedSum / jumps + " m against " + randomSum / jumps + " m for random points");
+  }
+
   @Test
   void noJumpWhileTheShipIsGone() {
     final var w = empty();
