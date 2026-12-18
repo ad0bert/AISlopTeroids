@@ -271,7 +271,8 @@ final class Hud {
   static final float LABEL_GAP = 4f;
 
   /**
-   * Brackets around something and its label below on a dark backing, if it is on screen (returns whether it is).
+   * Brackets around something and its label below on a dark backing, if it is on screen (returns whether it is). The
+   * label stays whole on screen near the edges (see {@link #bracketsLabel}).
    * {@code alpha}: how strongly they are drawn (a copy beyond the arena's walls that fades with the distance).
    */
   static boolean brackets(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees,
@@ -302,13 +303,34 @@ final class Hud {
     corner(ui, x + s, y + s, -1, -1, r, g, b, alpha);
     final float w = width(ui, label, 1f);
     final float h = lineHeight(ui, 1f);
-    final float left = x - (w + pipsWidth(pips)) / 2f;
-    final float top = y + s + LABEL_GAP;
+    final float[] at = bracketsLabel(x, y, s, w, pips, h, width, height);
+    final float left = at[0];
+    final float top = at[1];
     final float[] box = labelBacking(left, top, w, pips, h);
-    backing(ui, box[0], box[1], box[2], box[3], alpha); // below the brackets, which end at y + s
+    backing(ui, box[0], box[1], box[2], box[3], alpha); // below (or above) the brackets, which end at y - s and y + s
     text(ui, label, left, top, 1f, r, g, b, alpha);
     pips(ui, left + w, top, h, pips, r, g, b, alpha);
     return true;
+  }
+
+  /**
+   * Where the label ({@code w} wide with {@code pips} pips, a line {@code h} high) of brackets of half size {@code s}
+   * around {@code x, y} starts, on a screen {@code width} by {@code height} pixels: centred below the brackets, moved
+   * sideways just enough that it and its backing stay on screen, and above the brackets when below would reach past the
+   * bottom edge. Returns {left, top} of the text.
+   */
+  static float[] bracketsLabel(float x, float y, float s, float w, int pips, float h, int width, int height) {
+    final float full = w + pipsWidth(pips);
+    float left = x - full / 2f;
+    // sideways onto the screen, backing included (a label wider than the screen keeps its start visible)
+    left = Math.min(left, width - LABEL_PAD_X - full);
+    left = Math.max(left, LABEL_PAD_X);
+    float top = y + s + LABEL_GAP;
+    if (top + h + LABEL_PAD_Y > height) {
+      // above the brackets, which start at y - s: the backing ends LABEL_GAP - LABEL_PAD_Y above them
+      top = y - s - LABEL_GAP - h;
+    }
+    return new float[] { left, top };
   }
 
   private static void corner(UiCanvas ui, float x, float y, int sx, int sy, float r, float g, float b, float alpha) {
