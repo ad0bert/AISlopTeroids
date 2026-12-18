@@ -523,6 +523,11 @@ final class PlayState extends LevelState {
     return left > 0f && left <= 1f;
   }
 
+  /** The shield label's colour (r, g, b): the HUD's warning amber for "SHIELD DOWN", soft green for the countdown. */
+  static float[] shieldColor(String label) {
+    return "SHIELD DOWN".equals(label) ? new float[] {1f, 0.75f, 0.3f} : new float[] {0.6f, 1f, 0.8f};
+  }
+
   private void say(String text, float seconds) {
     this.messages.say(text, seconds, this.time);
   }
@@ -571,7 +576,8 @@ final class PlayState extends LevelState {
     Hud.text(ui, lives, width - Hud.width(ui, lives, 1.6f) - 16f, 14f, 1.6f, 0.6f, 1f, 0.8f, 1f);
     final var shield = shieldLabel(ship.alive, ship.invulnerable, this.time - this.shieldDownAt);
     if (shield != null && (!shieldBlinks(ship.invulnerable) || (int) (this.time * 6) % 2 == 0)) {
-      Hud.centered(ui, shield, width, height / 2f + 24f, 1.1f, 0.6f, 1f, 0.8f, 0.9f);
+      final float[] c = shieldColor(shield);
+      Hud.centered(ui, shield, width, height / 2f + 24f, 1.1f, c[0], c[1], c[2], 0.9f);
     }
     if (this.custom) {
       Hud.text(ui, "CUSTOM TUNING", 16f, 14f + Hud.lineHeight(ui, 1.6f) + Hud.lineHeight(ui, 1.1f) + 6f, 1f, 1f, 0.75f, 0.3f, 1f);
