@@ -1,5 +1,6 @@
 package aislopteroids;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -35,5 +36,14 @@ class ShieldLabelTest {
     assertNull(PlayState.shieldLabel(true, 0f, LONG_AGO), "never went down in this game");
     assertNull(PlayState.shieldLabel(false, 0f, 0.2f), "not for a lost ship");
     assertNull(PlayState.shieldLabel(false, 2f, LONG_AGO));
+  }
+
+  @Test
+  void theCountdownIsGreenAndShieldDownIsAmber() {
+    final float[] green = {0.6f, 1f, 0.8f};
+    final float[] amber = {1f, 0.75f, 0.3f}; // the HUD's warning amber, as "CUSTOM TUNING"
+    assertArrayEquals(green, PlayState.shieldColor(PlayState.shieldLabel(true, 3f, LONG_AGO)));
+    assertArrayEquals(green, PlayState.shieldColor(PlayState.shieldLabel(true, 0.5f, LONG_AGO)));
+    assertArrayEquals(amber, PlayState.shieldColor(PlayState.shieldLabel(true, 0f, 0.5f)));
   }
 }

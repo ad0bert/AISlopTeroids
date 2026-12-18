@@ -166,6 +166,25 @@ public final class World {
     return this.ship != null && this.waveTimer <= 0f && crowded();
   }
 
+  /**
+   * Whether the wave timer has run out and the arena is not crowded, but the next wave waits for the next ship, which
+   * is on its way; the wave starts once the ship is back.
+   */
+  public boolean waveWaitsForShip() {
+    return this.ship != null && !this.ship.alive && !this.gameOver && this.waveTimer <= 0f && !crowded();
+  }
+
+  /**
+   * The rocks left as the crowd limit counts them: a big rock 2, a small one 1 (see {@link #waveHeld}).
+   */
+  public int crowdCount() {
+    int count = 0;
+    for (Asteroid a : this.asteroids) {
+      count += a.size == Asteroid.Size.BIG ? 2 : 1;
+    }
+    return count;
+  }
+
   /** Whether the next ship is due but waits for the middle to clear (at most {@code ship.respawnMaxWait}). */
   public boolean waitingForSpace() {
     return this.ship != null && !this.ship.alive && !this.gameOver && this.ship.respawnIn <= 0f;
@@ -516,14 +535,7 @@ public final class World {
 
   /** Whether the rocks left count more than {@code waves.crowdLimit} (a big rock 2, a small one 1). */
   private boolean crowded() {
-    if (this.t.crowdLimit <= 0) {
-      return false;
-    }
-    int count = 0;
-    for (Asteroid a : this.asteroids) {
-      count += a.size == Asteroid.Size.BIG ? 2 : 1;
-    }
-    return count > this.t.crowdLimit;
+    return this.t.crowdLimit > 0 && crowdCount() > this.t.crowdLimit;
   }
 
   private void startWave(int number) {
@@ -678,6 +690,7 @@ public final class World {
     b.position.set(best);
     final boolean scout = kind == Boss.Kind.SCOUT;
     b.health = scout ? this.t.scoutHealth : this.t.enemyHealth;
+    b.startHealth = b.health;
     b.timeLeft = scout ? this.t.scoutStay : this.t.enemyStay;
     b.fireTimer = scout ? this.t.scoutFireInterval : this.t.enemyFireInterval;
     this.boss = b;

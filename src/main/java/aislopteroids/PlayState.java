@@ -392,7 +392,7 @@ final class PlayState extends LevelState {
           continue; // its red threat marker below says more; two labels on top of each other cannot be read
         }
         this.world.delta(eye, rock.position, toRock);
-        mark(ui, width, height, toRock, eye, 2f * rock.radius(), view, fov, "ROCK", 0.85f, 0.85f, 0.9f);
+        mark(ui, width, height, toRock, eye, 2f * rock.radius(), view, fov, "ROCK", 0, 0.85f, 0.85f, 0.9f);
       }
     }
     final var boss = this.world.boss();
@@ -403,7 +403,8 @@ final class PlayState extends LevelState {
       final float r = 1f;
       final float g = scout ? 0.7f : 0.3f;
       final float b = scout ? 0.15f : 0.25f;
-      mark(ui, width, height, toBoss, eye, boss.kind.radius * 1.5f, view, fov, name, r, g, b);
+      final int pips = hitsShown(boss.health, boss.startHealth);
+      mark(ui, width, height, toBoss, eye, boss.kind.radius * 1.5f, view, fov, name, pips, r, g, b);
     }
     // what is about to hit: a red bracket on screen, else a red arrow at the edge pointing its way
     for (var threat : threats) {
@@ -431,10 +432,10 @@ final class PlayState extends LevelState {
   /**
    * Marks something {@code toNearest} away (the way to its nearest copy): brackets around every copy of it on screen,
    * beyond the arena's walls too (fainter as they fade out with the distance); and, only if none is on screen, an arrow
-   * at the edge of the screen pointing to the nearest one.
+   * at the edge of the screen pointing to the nearest one. {@code pips}: how many pips follow the label (0 for none).
    */
   private void mark(UiCanvas ui, int width, int height, Vector3f toNearest, Vector3f eye, float reach,
-      Quaternionf view, float fov, String name, float r, float g, float b) {
+      Quaternionf view, float fov, String name, int pips, float r, float g, float b) {
     final float arena = this.world.arena();
     final int n = WorldView.images(new Vector3f(eye).add(toNearest), eye, arena, reach, this.copies);
     final float start = WorldView.fadeStart(arena);
@@ -446,13 +447,22 @@ final class PlayState extends LevelState {
       final float d = to.length();
       final float t = Math.max(0f, Math.min(1f, (d - start) / (end - start)));
       final float alpha = 1f - t * t * (3f - 2f * t); // as the copy itself fades (shaders/far.frag)
-      if (alpha > 0.05f && Hud.brackets(ui, width, height, to, view, fov, label(name, d), r, g, b, alpha)) {
+      if (alpha > 0.05f && Hud.brackets(ui, width, height, to, view, fov, label(name, d), pips, r, g, b, alpha)) {
         seen = true;
       }
     }
     if (!seen) {
-      Hud.arrow(ui, width, height, toNearest, view, label(name, toNearest.length()), r, g, b);
+      Hud.arrow(ui, width, height, toNearest, view, label(name, toNearest.length()), pips, r, g, b);
     }
+  }
+
+  /**
+   * How many pips the enemy's marker shows: one per hit it still takes ({@code health}), down to one at its last hit;
+   * none for an enemy that one hit destroyed from the start ({@code startHealth} 1: a scout, or {@code enemy.health = 1}
+   * by tuning), as there is nothing to count down.
+   */
+  static int hitsShown(int health, int startHealth) {
+    return startHealth > 1 ? Math.max(0, health) : 0;
   }
 
   private static String label(String name, float distance) {
@@ -498,9 +508,37 @@ final class PlayState extends LevelState {
     return sinceDown >= 0f && sinceDown < SHIELD_DOWN_SHOWN ? "SHIELD DOWN" : null;
   }
 
+  /**
+   * The next-wave label next to the wave number: {@code NEXT WAVE HELD (count/limit)} while the wave waits for a
+   * crowded arena to thin out, {@code NEXT WAVE WITH YOUR SHIP} while it waits only for the next ship, else the
+   * countdown in whole seconds rounded up; null if there is no countdown.
+   */
+  static String nextWaveLabel(boolean held, boolean withShip, int count, int limit, float nextWave) {
+    if (held) {
+      return "NEXT WAVE HELD (" + count + "/" + limit + ")";
+    }
+    if (withShip) {
+      return "NEXT WAVE WITH YOUR SHIP";
+    }
+    if (!Float.isFinite(nextWave)) {
+      return null;
+    }
+    return "NEXT WAVE " + (int) Math.ceil(Math.max(0f, nextWave));
+  }
+
+  /** Whether the next-wave label is steady amber (the wave waits) rather than the countdown's colours. */
+  static boolean nextWaveSteady(boolean held, boolean withShip) {
+    return held || withShip;
+  }
+
   /** Whether the shield countdown blinks: only in its last second, steady before. */
   static boolean shieldBlinks(float left) {
     return left > 0f && left <= 1f;
+  }
+
+  /** The shield label's colour (r, g, b): the HUD's warning amber for "SHIELD DOWN", soft green for the countdown. */
+  static float[] shieldColor(String label) {
+    return "SHIELD DOWN".equals(label) ? new float[] {1f, 0.75f, 0.3f} : new float[] {0.6f, 1f, 0.8f};
   }
 
   private void say(String text, float seconds) {
@@ -528,21 +566,22 @@ final class PlayState extends LevelState {
         + this.difficulty.label.toUpperCase(Locale.ROOT);
     final float waveY = 14f + Hud.lineHeight(ui, 1.6f) + 2f;
     Hud.text(ui, waveLine, 16f, waveY, 1.1f, 0.75f, 0.8f, 0.9f, 1f);
-    final float nextWave = this.world.nextWaveIn();
-    if (this.world.waveHeld()) {
-      // the timer ran out but the arena is crowded: the wave waits, in steady amber (no blinking for minutes)
+    final var next = nextWaveLabel(this.world.waveHeld(), this.world.waveWaitsForShip(), this.world.crowdCount(),
+        this.world.tuning().crowdLimit, this.world.nextWaveIn());
+    if (next != null) {
       final float nextX = 16f + Hud.width(ui, waveLine, 1.1f) + 30f;
-      Hud.text(ui, "NEXT WAVE HELD", nextX, waveY, 1.1f, 1f, 0.75f, 0.3f, 1f);
-    } else if (Float.isFinite(nextWave)) {
-      // the wave timer: amber, then blinking, as the next wave closes in
-      final int seconds = (int) Math.ceil(Math.max(0f, nextWave));
-      final var next = "NEXT WAVE " + seconds;
-      final float nextX = 16f + Hud.width(ui, waveLine, 1.1f) + 30f;
-      if (seconds <= 5) {
-        final float a = seconds <= 3 && (int) (this.time * 6) % 2 != 0 ? 0.45f : 1f;
-        Hud.text(ui, next, nextX, waveY, 1.1f, 1f, 0.75f, 0.3f, a);
+      if (nextWaveSteady(this.world.waveHeld(), this.world.waveWaitsForShip())) {
+        // the wave waits (crowded arena, or the next ship): steady amber, no blinking for minutes
+        Hud.text(ui, next, nextX, waveY, 1.1f, 1f, 0.75f, 0.3f, 1f);
       } else {
-        Hud.text(ui, next, nextX, waveY, 1.1f, 0.75f, 0.8f, 0.9f, 1f);
+        // the wave timer: amber, then blinking, as the next wave closes in
+        final int seconds = (int) Math.ceil(Math.max(0f, this.world.nextWaveIn()));
+        if (seconds <= 5) {
+          final float a = seconds <= 3 && (int) (this.time * 6) % 2 != 0 ? 0.45f : 1f;
+          Hud.text(ui, next, nextX, waveY, 1.1f, 1f, 0.75f, 0.3f, a);
+        } else {
+          Hud.text(ui, next, nextX, waveY, 1.1f, 0.75f, 0.8f, 0.9f, 1f);
+        }
       }
     }
     final int ships = Math.max(0, this.world.lives());
@@ -550,7 +589,8 @@ final class PlayState extends LevelState {
     Hud.text(ui, lives, width - Hud.width(ui, lives, 1.6f) - 16f, 14f, 1.6f, 0.6f, 1f, 0.8f, 1f);
     final var shield = shieldLabel(ship.alive, ship.invulnerable, this.time - this.shieldDownAt);
     if (shield != null && (!shieldBlinks(ship.invulnerable) || (int) (this.time * 6) % 2 == 0)) {
-      Hud.centered(ui, shield, width, height / 2f + 24f, 1.1f, 0.6f, 1f, 0.8f, 0.9f);
+      final float[] c = shieldColor(shield);
+      Hud.centered(ui, shield, width, height / 2f + 24f, 1.1f, c[0], c[1], c[2], 0.9f);
     }
     if (this.custom) {
       Hud.text(ui, "CUSTOM TUNING", 16f, 14f + Hud.lineHeight(ui, 1.6f) + Hud.lineHeight(ui, 1.1f) + 6f, 1f, 1f, 0.75f, 0.3f, 1f);

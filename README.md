@@ -74,14 +74,19 @@ The numbers below are for Normal.
   destroyed. The first wave has 10 big rocks, and each wave has one more. The next wave starts when you clear
   the rocks, or anyway 35 seconds after the last one started, on top of the rocks still left. The countdown to it shows
   next to the wave number, amber for the last 5 seconds. If you fall behind and more rocks than 40 are left when it
-  runs out (a big rock counts 2, a small one 1), the next wave waits, the HUD showing `NEXT WAVE HELD` in
-  steady amber instead of the countdown, until you have shot them down to 40. The countdown pauses while your next ship is on its way, and goes on
-  once the ship is back; a wave that starts then because you cleared the rocks keeps clear of the middle, where the
+  runs out (a big rock counts 2, a small one 1), the next wave waits, the HUD showing `NEXT WAVE HELD (42/40)` in
+  steady amber instead of the countdown (the rocks left, counted the same way, against the limit), until you have shot
+  them down to 40. The countdown pauses while your next ship is on its way, and goes on once the ship is back; if it
+  has already run out and the arena is no longer crowded, the HUD shows `NEXT WAVE WITH YOUR SHIP` and the wave comes
+  as the ship is back; a wave that starts then because you cleared the rocks keeps clear of the middle, where the
   next ship appears.
 - **Enemy ship:** it appears every 20–35 seconds, a little sooner with every wave (down to 40% of that), darts
   around, and fires at you twice a second. Its shots are slower than yours but accurate, so keep moving. Each hit is
   worth 100 points, and the third hit destroys it for 1000. It leaves after 25 seconds: "ENEMY SHIP LEAVING" shows
-  5 seconds before, and "THE ENEMY SHIP LEFT" once it is gone. A red marker on screen shows where it is.
+  5 seconds before, and "THE ENEMY SHIP LEFT" once it is gone. A red marker on screen shows where it is, with a pip
+  after its label for every hit it still takes (three at first, four on Hard), counting down to one pip at its last
+  hit, and so does its arrow at the edge when it is out of view. An enemy that one hit destroys from the start (a
+  scout) has no pips.
 - **Scout:** from wave 5 on, about half the enemy ships are scouts instead: small, yellow and quick. It turns often, aims
   worse and fires less, and half the time it sees your shot coming and swerves. One hit destroys it, for 1500 points.
   It leaves after 15 seconds, with "SCOUT LEAVING" 5 seconds before and "THE SCOUT LEFT" after.
@@ -92,7 +97,7 @@ The numbers below are for Normal.
   enemy ship is within 25 m of it ("WAITING FOR A CLEAR SPACE" shows meanwhile); if the middle stays busy, it comes
   anyway 5 seconds later. Every ship, the first one too, is shielded for 3 seconds. Under the crosshair the HUD counts
   the shield down in whole seconds ("SHIELD 3", "SHIELD 2", "SHIELD 1", blinking in the last second); when it runs
-  out, a soft falling tone sounds and "SHIELD DOWN" shows for a second: from then on you can be hit.
+  out, a soft falling tone sounds and "SHIELD DOWN" shows in amber for a second: from then on you can be hit.
 - **Hyperspace:** `E` jumps your ship to a random place in the arena and stops it. It gets you out of a tight spot,
   but you might come out somewhere worse, and it needs 8 seconds before the next jump.
 - **Difficulty:** Easy has fewer and slower rocks, 40 seconds between waves and a next wave that already waits above 30 rocks left, a slower enemy that aims worse and comes less often, scouts only from
@@ -104,7 +109,8 @@ The numbers below are for Normal.
   with your view pointing up. A line from each blip shows whether it is above or below you. When only three rocks are
   left, each gets a marker on screen, or an arrow at the edge when it's behind you. Its copies beyond the arena's walls
   get brackets too while they are on screen, fainter as they fade; the arrow shows only while no copy of it is on
-  screen, and points to the nearest one. The enemy ship is marked the same way. A rock or an enemy shot that will hit
+  screen, and points to the nearest one. The enemy ship is marked the same way. Every marker's label (and its pips)
+  sits on a dark, see-through backing, so it reads over the bright cockpit dashboard too. A rock or an enemy shot that will hit
   you within 1.5 seconds if nothing changes course gets a red bracket, or a red arrow at the edge of the screen when
   it's out of view, labelled with the seconds left (a rock that is one of the last three then shows only this red
   marker); on the radar it is red with a square ring around it (enemy shots show on the radar only then), and a short
