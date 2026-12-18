@@ -402,7 +402,8 @@ final class PlayState extends LevelState {
       final float r = 1f;
       final float g = scout ? 0.7f : 0.3f;
       final float b = scout ? 0.15f : 0.25f;
-      mark(ui, width, height, toBoss, eye, boss.kind.radius * 1.5f, view, fov, name, hitsShown(boss.health), r, g, b);
+      final int pips = hitsShown(boss.health, boss.startHealth);
+      mark(ui, width, height, toBoss, eye, boss.kind.radius * 1.5f, view, fov, name, pips, r, g, b);
     }
     // what is about to hit: a red bracket on screen, else a red arrow at the edge pointing its way
     for (var threat : threats) {
@@ -455,11 +456,12 @@ final class PlayState extends LevelState {
   }
 
   /**
-   * How many pips the enemy's marker shows: one per hit it still takes ({@code health}), or none if one more hit
-   * destroys it (a scout, or an enemy down to its last hit), as the marker alone says that.
+   * How many pips the enemy's marker shows: one per hit it still takes ({@code health}), down to one at its last hit;
+   * none for an enemy that one hit destroyed from the start ({@code startHealth} 1: a scout, or {@code enemy.health = 1}
+   * by tuning), as there is nothing to count down.
    */
-  static int hitsShown(int health) {
-    return health > 1 ? health : 0;
+  static int hitsShown(int health, int startHealth) {
+    return startHealth > 1 ? Math.max(0, health) : 0;
   }
 
   private static String label(String name, float distance) {
