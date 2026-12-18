@@ -154,6 +154,12 @@ final class Hud {
    */
   static void arrow(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, String label, float r,
       float g, float b) {
+    arrow(ui, width, height, toTarget, view, label, 0, r, g, b);
+  }
+
+  /** An edge arrow as above, with {@code pips} pips after its label (none for 0). */
+  static void arrow(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, String label, int pips,
+      float r, float g, float b) {
     final var local = inView(toTarget, view);
     // off screen (or behind): an arrow on a ring around the middle, pointing its way
     float dx = local.x;
@@ -174,9 +180,31 @@ final class Hud {
       final float size = 8f - i * 1.5f;
       ui.drawRect(x + dx * t - size / 2f, y + dy * t - size / 2f, size, size, r, g, b, 0.9f);
     }
-    final float[] at = arrowLabel(x, y, dx, dy, width(ui, label, 1f), lineHeight(ui, 1f), ARROW_LABELS);
+    final float h = lineHeight(ui, 1f);
+    final float[] at = arrowLabel(x, y, dx, dy, width(ui, label, 1f) + pipsWidth(pips), h, ARROW_LABELS);
     ARROW_LABELS.add(at);
     text(ui, label, at[0], at[1], 1f, r, g, b, 1f);
+    pips(ui, at[0] + width(ui, label, 1f), at[1], h, pips, r, g, b, 1f);
+  }
+
+  /** The size of a pip (a small square after a label, e.g. one per hit an enemy still takes), in pixels. */
+  static final float PIP = 6f;
+  /** The space between pips, and between the label and the first pip, in pixels. */
+  static final float PIP_GAP = 4f;
+
+  /** How much wider {@code n} pips make a label (0 for none). */
+  static float pipsWidth(int n) {
+    return n <= 0 ? 0f : n * (PIP + PIP_GAP);
+  }
+
+  /** {@code n} pips after a label that ends at {@code x}, on the line at {@code y} of {@code h} pixels. */
+  private static void pips(UiCanvas ui, float x, float y, float h, int n, float r, float g, float b, float alpha) {
+    final float top = y + (h - PIP) / 2f;
+    for (int i = 0; i < n; i++) {
+      final float left = x + PIP_GAP + i * (PIP + PIP_GAP);
+      ui.drawRect(left + 1f, top + 1f, PIP, PIP, 0f, 0f, 0f, 0.85f * alpha); // the shadow, as for text
+      ui.drawRect(left, top, PIP, PIP, r, g, b, alpha);
+    }
   }
 
   /** How far the label of an edge arrow keeps from the arrow's first (biggest) dot, in pixels. */
@@ -217,6 +245,12 @@ final class Hud {
    */
   static boolean brackets(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees,
       String label, float r, float g, float b, float alpha) {
+    return brackets(ui, width, height, toTarget, view, fovDegrees, label, 0, r, g, b, alpha);
+  }
+
+  /** Brackets as above, with {@code pips} pips after the label (none for 0). */
+  static boolean brackets(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees,
+      String label, int pips, float r, float g, float b, float alpha) {
     final var local = inView(toTarget, view);
     if (local.z >= 0f) {
       return false;
@@ -235,7 +269,10 @@ final class Hud {
     corner(ui, x + s, y - s, -1, 1, r, g, b, alpha);
     corner(ui, x - s, y + s, 1, -1, r, g, b, alpha);
     corner(ui, x + s, y + s, -1, -1, r, g, b, alpha);
-    text(ui, label, x - width(ui, label, 1f) / 2f, y + s + 4f, 1f, r, g, b, alpha);
+    final float w = width(ui, label, 1f);
+    final float left = x - (w + pipsWidth(pips)) / 2f;
+    text(ui, label, left, y + s + 4f, 1f, r, g, b, alpha);
+    pips(ui, left + w, y + s + 4f, lineHeight(ui, 1f), pips, r, g, b, alpha);
     return true;
   }
 
