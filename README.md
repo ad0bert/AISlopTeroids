@@ -99,7 +99,9 @@ The numbers below are for Normal.
   the shield down in whole seconds ("SHIELD 3", "SHIELD 2", "SHIELD 1", blinking in the last second); when it runs
   out, a soft falling tone sounds and "SHIELD DOWN" shows in amber for a second: from then on you can be hit.
 - **Hyperspace:** `E` jumps your ship to a random place in the arena and stops it. It gets you out of a tight spot,
-  but you might come out somewhere worse, and it needs 8 seconds before the next jump.
+  but you might come out somewhere worse, and it needs 8 seconds before the next jump. It never puts you inside a rock
+  or the enemy ship (it comes out at least 15 m from them), but it may still put you next to trouble, with a rock or a
+  shot already on its way.
 - **Difficulty:** Easy has fewer and slower rocks, 40 seconds between waves and a next wave that already waits above 30 rocks left, a slower enemy that aims worse and comes less often, scouts only from
   wave 7, and an extra ship every 7,500 points. Hard has more and faster rocks, 30 seconds between waves and a next wave that only waits above 60 rocks left, an enemy that is quicker, sharper, takes
   four hits and comes more often, scouts from wave 3, a 2-second shield, and an extra ship every 15,000 points.

@@ -23,7 +23,8 @@ import org.joml.Vector3f;
  * <li>Touching an asteroid or the enemy, or being hit by its bullet, costs a life; the ship comes back in the middle
  * after a moment, once no rock or enemy ship is near it (or after a longer while anyway). Every ship, the first one too, is shielded for a few seconds. Every so many points bring an extra
  * ship.</li>
- * <li>Hyperspace jumps the ship to a random place in the arena, as a last resort: it might be a worse one.</li>
+ * <li>Hyperspace jumps the ship to a random place in the arena, as a last resort: it might be a worse one, but never
+ * inside a rock or the enemy ship.</li>
  * <li>When no asteroids are left, the next wave starts with one more big asteroid. It also starts when the wave
  * timer runs out ({@code waves.interval} after the last wave started), on top of the rocks still left, unless the
  * arena is crowded: then it waits at 0 until the rocks left count {@code waves.crowdLimit} or less (a big rock 2, a
@@ -49,6 +50,10 @@ public final class World {
   static final int OVERLAP_TRIES = 50;
   /** A scout notices player shots this close (and heading its way). */
   static final float DODGE_RANGE = 18f;
+  /** A hyperspace jump comes out at least this far from the surface of every rock and enemy ship, if it can. */
+  static final float HYPERSPACE_CLEARANCE = 15f;
+  /** Random points a hyperspace jump tries before it takes the one farthest from trouble (a crowded arena). */
+  static final int HYPERSPACE_TRIES = 20;
 
   private final Tuning t;
   private final Random random;
@@ -250,9 +255,9 @@ public final class World {
       this.events.add(new GameEvent.ShieldDown());
     }
     if (c.hyperspace() && s.hyperspaceCooldown <= 0f) {
-      // anywhere at all: away from trouble, or into worse
+      // anywhere: away from trouble, or into worse, but never inside a rock or the enemy ship
       final var from = new Vector3f(s.position);
-      s.position.set(between(-arena(), arena()), between(-arena(), arena()), between(-arena(), arena()));
+      hyperspaceTarget(s.position);
       s.velocity.zero();
       s.hyperspaceCooldown = this.t.hyperspaceCooldown;
       this.events.add(new GameEvent.Hyperspace(from, new Vector3f(s.position)));
@@ -296,6 +301,39 @@ public final class World {
       this.bullets.add(b);
       this.events.add(new GameEvent.Shot(new Vector3f(b.position)));
     }
+  }
+
+  /**
+   * A random point at least {@link #HYPERSPACE_CLEARANCE} from the surface of every rock and the enemy ship. After
+   * {@link #HYPERSPACE_TRIES} random points that all miss it (a crowded arena), the one farthest from them all.
+   */
+  private void hyperspaceTarget(Vector3f dest) {
+    final var candidate = new Vector3f();
+    float best = Float.NEGATIVE_INFINITY;
+    for (int tries = 0; tries < HYPERSPACE_TRIES; tries++) {
+      candidate.set(between(-arena(), arena()), between(-arena(), arena()), between(-arena(), arena()));
+      final float clearance = clearance(candidate);
+      if (clearance > best) {
+        best = clearance;
+        dest.set(candidate);
+      }
+      if (clearance >= HYPERSPACE_CLEARANCE) {
+        return;
+      }
+    }
+  }
+
+  /** The wrap-around distance from p to the nearest surface of a rock or the enemy ship; infinite if there is none. */
+  float clearance(Vector3f p) {
+    final var d = new Vector3f();
+    float nearest = Float.POSITIVE_INFINITY;
+    for (Asteroid a : this.asteroids) {
+      nearest = Math.min(nearest, delta(p, a.position, d).length() - a.radius());
+    }
+    if (this.boss != null) {
+      nearest = Math.min(nearest, delta(p, this.boss.position, d).length() - this.boss.radius());
+    }
+    return nearest;
   }
 
   /** No rock and no enemy ship with its surface within {@code rocks.safeDistance} of the arena's centre. */
