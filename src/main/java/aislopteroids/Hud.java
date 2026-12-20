@@ -84,10 +84,26 @@ final class Hud {
     ui.drawRect(x, y, w, h, 0f, 0.01f, 0.03f, 0.65f * alpha);
   }
 
-  /** How far the backing of a marker label reaches beyond the label (and its pips) to the left and right, in pixels. */
-  static final float LABEL_PAD_X = 4f;
-  /** How far the backing of a marker label reaches above and below the label, in pixels. */
-  static final float LABEL_PAD_Y = 2f;
+  /**
+   * How far the backing of a marker label reaches beyond the label (and its pips) to the left and right, in pixels in a
+   * window {@link #BASE_HEIGHT} high: {@link #labelPadX} is this as drawn now.
+   */
+  private static final float LABEL_PAD_X = 4f;
+  /** How far the backing of a marker label reaches above and below the label, at zoom 1: {@link #labelPadY} now. */
+  private static final float LABEL_PAD_Y = 2f;
+
+  /** How far the backing of a marker label reaches to the left and right of it now: grows with the text. */
+  static float labelPadX() {
+    return LABEL_PAD_X * zoom;
+  }
+
+  /**
+   * How far the backing of a marker label reaches above and below it now: grows with the text, so it stays at least as
+   * big as the text's shadow offset ({@link #text}) at every zoom.
+   */
+  static float labelPadY() {
+    return LABEL_PAD_Y * zoom;
+  }
 
   /**
    * The dark backing of a marker label whose text ({@code labelWidth} wide, a line {@code h} high) starts at
@@ -95,8 +111,9 @@ final class Hud {
    * label reads over the bright cockpit dashboard too. Returns {left, top, width, height}.
    */
   static float[] labelBacking(float left, float top, float labelWidth, int pips, float h) {
-    return new float[] { left - LABEL_PAD_X, top - LABEL_PAD_Y, labelWidth + pipsWidth(pips) + 2f * LABEL_PAD_X,
-        h + 2f * LABEL_PAD_Y };
+    final float padX = labelPadX();
+    final float padY = labelPadY();
+    return new float[] { left - padX, top - padY, labelWidth + pipsWidth(pips) + 2f * padX, h + 2f * padY };
   }
 
   static void crosshair(UiCanvas ui, int width, int height) {
@@ -208,27 +225,48 @@ final class Hud {
     final float[] at = arrowLabel(x, y, dx, dy, size[2], size[3], ARROW_LABELS);
     ARROW_LABELS.add(at);
     backing(ui, at[0], at[1], at[2], at[3], 1f);
-    text(ui, label, at[0] + LABEL_PAD_X, at[1] + LABEL_PAD_Y, 1f, r, g, b, 1f);
-    pips(ui, at[0] + LABEL_PAD_X + w, at[1] + LABEL_PAD_Y, h, pips, r, g, b, 1f);
+    text(ui, label, at[0] + labelPadX(), at[1] + labelPadY(), 1f, r, g, b, 1f);
+    pips(ui, at[0] + labelPadX() + w, at[1] + labelPadY(), h, pips, r, g, b, 1f);
   }
 
-  /** The size of a pip (a small square after a label, e.g. one per hit an enemy still takes), in pixels. */
-  static final float PIP = 6f;
-  /** The space between pips, and between the label and the first pip, in pixels. */
-  static final float PIP_GAP = 4f;
+  /**
+   * The size of a pip (a small square after a label, e.g. one per hit an enemy still takes), in pixels in a window
+   * {@link #BASE_HEIGHT} high: {@link #pip} is this as drawn now.
+   */
+  private static final float PIP = 6f;
+  /** The space between pips, and between the label and the first pip, at zoom 1: {@link #pipGap} now. */
+  private static final float PIP_GAP = 4f;
+
+  /** The size of a pip now: grows with the label's text. */
+  static float pip() {
+    return PIP * zoom;
+  }
+
+  /** The space between pips (and before the first) now: grows with the label's text. */
+  static float pipGap() {
+    return PIP_GAP * zoom;
+  }
+
+  /** How far a pip's shadow lies below and to the right of it now: one pixel at zoom 1, growing with the pip. */
+  static float pipShadow() {
+    return Math.max(1f, Math.round(zoom));
+  }
 
   /** How much wider {@code n} pips make a label (0 for none). */
   static float pipsWidth(int n) {
-    return n <= 0 ? 0f : n * (PIP + PIP_GAP);
+    return n <= 0 ? 0f : n * (pip() + pipGap());
   }
 
   /** {@code n} pips after a label that ends at {@code x}, on the line at {@code y} of {@code h} pixels. */
   private static void pips(UiCanvas ui, float x, float y, float h, int n, float r, float g, float b, float alpha) {
-    final float top = y + (h - PIP) / 2f;
+    final float size = pip();
+    final float gap = pipGap();
+    final float shadow = pipShadow();
+    final float top = y + (h - size) / 2f;
     for (int i = 0; i < n; i++) {
-      final float left = x + PIP_GAP + i * (PIP + PIP_GAP);
-      ui.drawRect(left + 1f, top + 1f, PIP, PIP, 0f, 0f, 0f, 0.85f * alpha); // the shadow, as for text
-      ui.drawRect(left, top, PIP, PIP, r, g, b, alpha);
+      final float left = x + gap + i * (size + gap);
+      ui.drawRect(left + shadow, top + shadow, size, size, 0f, 0f, 0f, 0.85f * alpha); // the shadow, as for text
+      ui.drawRect(left, top, size, size, r, g, b, alpha);
     }
   }
 
@@ -265,10 +303,15 @@ final class Hud {
   }
 
   /**
-   * How far below the brackets their label starts, in pixels: more than {@link #LABEL_PAD_Y}, so the label's backing
-   * does not cover them.
+   * How far below the brackets their label starts, in pixels at zoom 1: more than {@link #LABEL_PAD_Y}, so the label's
+   * backing does not cover them. {@link #labelGap} is this as drawn now.
    */
-  static final float LABEL_GAP = 4f;
+  private static final float LABEL_GAP = 4f;
+
+  /** How far below the brackets their label starts now: grows with the backing's padding, so it stays clear of them. */
+  static float labelGap() {
+    return LABEL_GAP * zoom;
+  }
 
   /**
    * Brackets around something and its label below on a dark backing, if it is on screen (returns whether it is).
@@ -303,7 +346,7 @@ final class Hud {
     final float w = width(ui, label, 1f);
     final float h = lineHeight(ui, 1f);
     final float left = x - (w + pipsWidth(pips)) / 2f;
-    final float top = y + s + LABEL_GAP;
+    final float top = y + s + labelGap();
     final float[] box = labelBacking(left, top, w, pips, h);
     backing(ui, box[0], box[1], box[2], box[3], alpha); // below the brackets, which end at y + s
     text(ui, label, left, top, 1f, r, g, b, alpha);
