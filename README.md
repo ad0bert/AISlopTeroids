@@ -168,8 +168,9 @@ mvn package -Pjpackage                   # also target/jpackage: the game with i
 ```
 
 `-Daislopteroids.autopilot=true` starts straight in a game that flies and shoots by itself, and `-Daislopteroids.showOptions=true`
-opens the options panel at start. `-Daislopteroids.view=COCKPIT`, `CLEAR` or `CHASE` starts the game in that view. All are
-handy for screenshots.
+opens the options panel at start. `-Daislopteroids.view=COCKPIT`, `CLEAR` or `CHASE` starts the game in that view, and
+`-Daislopteroids.startPitch=<degrees>` starts the first ship pitched that far nose up (180: upside down, 90: straight up;
+a bad value starts level). All are handy for screenshots.
 The engine's system properties (`engine.fullscreen`, `engine.vsync`, `engine.screenshot`, ...) work too. CI runs the
 title screen and an autopilot game under Xvfb and keeps the screenshots as an artifact; `HeadlessGameTest` runs the
 same screens on the engine without a window as part of `mvn test`.
