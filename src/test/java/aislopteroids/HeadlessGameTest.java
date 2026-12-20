@@ -45,6 +45,7 @@ class HeadlessGameTest {
     }
     System.clearProperty("engine.userDir");
     System.clearProperty("aislopteroids.autopilot");
+    System.clearProperty(Turning.START_PITCH);
   }
 
   private Engine start() {
@@ -190,6 +191,38 @@ class HeadlessGameTest {
     final var m = o.getClass().getDeclaredMethod(name);
     m.setAccessible(true);
     return m.invoke(o);
+  }
+
+  @Test
+  void aStartPitchStartsTheFirstShipUpsideDownAndItFiresThatWay() throws ReflectiveOperationException {
+    System.setProperty("aislopteroids.autopilot", "true");
+    System.setProperty(Turning.START_PITCH, "180");
+    final var e = start();
+    e.runTicks(STEPS_PER_SECOND / 4); // before the autopilot's first turn
+    final var play = (PlayState) e.states().current();
+    final var camera = (engine.ecs.Entity) field(play, "camera");
+    final var rotation = camera.transform().rotation();
+    final var up = rotation.transform(new Vector3f(0f, 1f, 0f));
+    final var ahead = rotation.transform(new Vector3f(0f, 0f, -1f));
+    assertTrue(up.y < -0.9f, "the camera is upside down: " + up);
+    assertTrue(ahead.z > 0.9f, "and looks back over the top: " + ahead);
+    final var world = (World) field(play, "world");
+    assertFalse(world.bullets().isEmpty(), "the autopilot fires from the start");
+    for (var b : world.bullets()) {
+      assertTrue(new Vector3f(b.velocity).sub(world.ship().velocity).normalize().dot(ahead) > 0.9f,
+          "shots go where the upside-down ship points: " + b.velocity);
+    }
+  }
+
+  @Test
+  void withoutAStartPitchTheShipStartsLevel() throws ReflectiveOperationException {
+    System.setProperty("aislopteroids.autopilot", "true");
+    System.setProperty(Turning.START_PITCH, "not a number");
+    final var e = start();
+    e.runTicks(STEPS_PER_SECOND / 4);
+    final var play = (PlayState) e.states().current();
+    final var camera = (engine.ecs.Entity) field(play, "camera");
+    assertTrue(camera.transform().rotation().transform(new Vector3f(0f, 1f, 0f)).y > 0.9f, "level, as without it");
   }
 
   private static Object field(Object o, String name) throws ReflectiveOperationException {
