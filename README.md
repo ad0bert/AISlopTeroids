@@ -93,7 +93,9 @@ The numbers below are for Normal.
 - **Lives:** you have 3 ships, and every 10,000 points bring another. Touching a rock or the enemy ship, or being hit
   by its shot, costs one; the message says what got you (for example "SHIP LOST: HIT BY A ROCK", with the points
   if you rammed the enemy ship) and stays until the next ship appears, other messages showing below it; the game-over
-  screen names what destroyed your last ship. The next ship appears in the middle after 2 seconds, once no rock or
+  screen names what destroyed your last ship. When the ship that appears is your last one, "LAST SHIP" shows for 2.5
+  seconds, and the `SHIPS ▲` readout in the top right turns amber for as long as you fly your last ship (green again
+  once an extra ship comes). The next ship appears in the middle after 2 seconds, once no rock or
   enemy ship is within 25 m of it ("WAITING FOR A CLEAR SPACE" shows meanwhile); if the middle stays busy, it comes
   anyway 5 seconds later. Every ship, the first one too, is shielded for 3 seconds. Under the crosshair the HUD counts
   the shield down in whole seconds ("SHIELD 3", "SHIELD 2", "SHIELD 1", blinking in the last second); when it runs
