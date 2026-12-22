@@ -90,7 +90,7 @@ final class PlayState extends LevelState {
   /** Ambience that follows the game: the engine (by speed) and a throb while an enemy ship is about. */
   private AudioSource hum;
   private AudioSource danger;
-  /** Rocks and enemy shots about to hit the ship (none while it is shielded or gone), and when to beep for them. */
+  /** Rocks and enemy shots about to hit the ship (none while it is gone), and when to beep for them. */
   private List<Threat> threats = List.of();
   private final ThreatWarning warning = new ThreatWarning();
   /** How many warning beeps were played. */
@@ -357,13 +357,13 @@ final class PlayState extends LevelState {
 
   /**
    * Looks for rocks and enemy shots about to hit the ship ({@code ship.warningTime} ahead), and beeps when a new one
-   * shows up. A shielded ship cannot be hit: no warning then; nor when the player turned the warning off.
+   * shows up. What the ship's shield will absorb is none (see {@link World#threats}); no warning at all when the player
+   * turned it off.
    */
   private void warn(Engine engine) {
     final float ahead = this.world.tuning().shipWarningTime;
-    final boolean exposed = this.world.ship().canBeHit() && !this.world.isGameOver();
     final boolean on = this.game.options().threatWarning.beeps();
-    this.threats = on && exposed && ahead > 0f ? this.world.threats(ahead) : List.of();
+    this.threats = on ? this.world.threats(ahead) : List.of();
     if (this.warning.update(this.threats, this.time)) {
       this.beeps++;
       engine.audio().play2D(this.game.art().warning, 0.6f, AudioBus.EFFECTS);

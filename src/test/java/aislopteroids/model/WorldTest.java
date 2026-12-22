@@ -861,6 +861,95 @@ class WorldTest {
   }
 
   @Test
+  void aRockArrivingJustAfterTheShieldIsAThreat() {
+    final var w = empty();
+    w.ship().invulnerable = 1f;
+    final float way = World.BIG_RADIUS + World.SHIP_RADIUS + 1.2f * 15f;
+    final var rock = w.addAsteroid(Asteroid.Size.BIG, new Vector3f(0f, 0f, -way), new Vector3f(0f, 0f, 15f));
+    final var threats = w.threats(T.shipWarningTime);
+    assertEquals(1, threats.size());
+    assertEquals(rock, threats.get(0).rock());
+    assertEquals(1.2f, threats.get(0).seconds(), 1e-3f);
+    assertEquals(-way, threats.get(0).offset().z, 1e-3f, "where it is now, not when the shield ends");
+    assertTrue(w.threats(1.1f).isEmpty(), "not yet within a shorter time");
+
+    // and it does hit, about then
+    run(w, 1.1f, Controls.NONE);
+    assertTrue(w.ship().canBeHit(), "the shield is down, the rock not there yet");
+    run(w, 0.2f, Controls.NONE);
+    assertFalse(w.ship().alive);
+  }
+
+  @Test
+  void whatTheShieldAbsorbsIsNoThreat() {
+    // a rock that has passed through the ship before the shield ends: 60 m/s, there after 0.25 s, gone after 0.5 s
+    final var w = empty();
+    w.ship().invulnerable = 1f;
+    w.addAsteroid(Asteroid.Size.SMALL, new Vector3f(0f, 0f, -20f), new Vector3f(0f, 0f, 60f));
+    assertTrue(w.threats(T.shipWarningTime).isEmpty());
+    w.ship().invulnerable = 0f;
+    assertEquals(1, w.threats(T.shipWarningTime).size(), "without the shield it would hit");
+
+    // more shield left than the warning looks ahead: nothing, not even a rock right on the ship
+    final var longer = empty();
+    longer.ship().invulnerable = T.shipWarningTime + 0.1f;
+    longer.addAsteroid(Asteroid.Size.BIG, new Vector3f(1f, 0f, 0f), new Vector3f());
+    longer.addAsteroid(Asteroid.Size.BIG, new Vector3f(0f, 0f, -20f), new Vector3f(0f, 0f, 15f));
+    assertTrue(longer.threats(T.shipWarningTime).isEmpty());
+  }
+
+  @Test
+  void aRockStillTouchingTheShipAsTheShieldEndsIsAThreat() {
+    final var w = empty();
+    w.ship().invulnerable = 0.8f;
+    w.addAsteroid(Asteroid.Size.BIG, new Vector3f(1f, 0f, 0f), new Vector3f(1f, 0f, 0f));
+    final var threats = w.threats(T.shipWarningTime);
+    assertEquals(1, threats.size());
+    assertEquals(0.8f, threats.get(0).seconds(), 1e-4f, "the shield's time left");
+  }
+
+  @Test
+  void anEnemyShotIsAThreatToAShieldedShipOnlyIfItOutlastsTheShield() {
+    final var w = empty();
+    final var boss = w.summonBoss();
+    boss.position.set(0f, 0f, -30f);
+    boss.velocity.zero();
+    boss.turnTimer = 100f; // it stays put
+    boss.fireTimer = 0f;
+    w.step(DT, Controls.NONE);
+    final var shot = w.bullets().stream().filter(b -> b.fromBoss).findFirst().orElseThrow();
+    // 1.2 s away, straight at the ship, with 1 s of shield left
+    shot.velocity.set(0f, 0f, 20f);
+    shot.position.set(0f, 0f, -(World.SHIP_RADIUS + World.BULLET_RADIUS + 1.2f * 20f));
+    shot.timeLeft = 3f;
+    w.ship().invulnerable = 1f;
+    final var threats = w.threats(T.shipWarningTime);
+    assertEquals(1, threats.size());
+    assertEquals(shot, threats.get(0).shot());
+    assertEquals(1.2f, threats.get(0).seconds(), 1e-3f);
+
+    // one on the ship already, that would still be there as the shield ends, but runs out before
+    shot.position.set(0f, 0f, 0f);
+    shot.velocity.zero();
+    assertEquals(1, w.threats(T.shipWarningTime).size());
+    shot.timeLeft = 0.9f;
+    assertTrue(w.threats(T.shipWarningTime).isEmpty(), "it expires before the shield ends");
+  }
+
+  @Test
+  void aRockComingThroughTheArenasWallAfterTheShieldIsAThreat() {
+    // its nearest copy flies away; the copy beyond the other wall arrives 0.2 s after the shield
+    final var w = empty();
+    w.ship().invulnerable = 1f;
+    final float speed = (T.arena + 2f - World.BIG_RADIUS - World.SHIP_RADIUS) / 1.2f;
+    w.addAsteroid(Asteroid.Size.BIG, new Vector3f(T.arena - 2f, 0f, 0f), new Vector3f(speed, 0f, 0f));
+    final var threats = w.threats(T.shipWarningTime);
+    assertEquals(1, threats.size());
+    assertEquals(-T.arena - 2f, threats.get(0).offset().x, 1e-3f, "the copy on the other side, not the nearest");
+    assertEquals(1.2f, threats.get(0).seconds(), 1e-3f);
+  }
+
+  @Test
   void thrustAcceleratesUpToTheTopSpeedTheShipCoastsLongAndBrakesToAStop() {
     final var w = empty();
     final var forward = new Controls(new Vector3f(0f, 0f, -1f), new Vector3f(0f, 0f, -1f), false);
