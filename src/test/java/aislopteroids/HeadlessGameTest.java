@@ -114,7 +114,7 @@ class HeadlessGameTest {
   }
 
   @Test
-  void aRockAboutToHitIsWarnedOfOnlyWhileTheShipCanBeHit() throws ReflectiveOperationException {
+  void aRockAboutToHitIsNotWarnedOfWithLotsOfShieldLeft() throws ReflectiveOperationException {
     System.setProperty("aislopteroids.autopilot", "true");
     final var e = start();
     e.runTicks(STEPS_PER_SECOND / 2);
@@ -127,10 +127,43 @@ class HeadlessGameTest {
     final var toward = new Vector3f(ship.velocity).add(0f, 0f, -15f);
     world.addAsteroid(Asteroid.Size.BIG, new Vector3f(ship.position).add(0f, 0f, 20f), toward);
     e.runTicks(2);
-    assertTrue(((List<?>) field(play, "threats")).isEmpty(), "no warning while shielded");
+    assertTrue(((List<?>) field(play, "threats")).isEmpty(), "no warning: the shield absorbs it");
     ship.invulnerable = 0f;
     e.runTicks(2);
     assertFalse(((List<?>) field(play, "threats")).isEmpty(), "the rock on its way is warned of");
+  }
+
+  @Test
+  void aRockArrivingJustAfterTheShieldIsWarnedOfBeforeItIsDown() throws ReflectiveOperationException {
+    System.setProperty("aislopteroids.autopilot", "true");
+    final var e = start();
+    e.runTicks(STEPS_PER_SECOND / 2);
+    final var play = (PlayState) e.states().current();
+    final var options = ((AISlopTeroidsGame) field(play, "game")).options();
+    final var world = (World) field(play, "world");
+    final var ship = world.ship();
+    world.clearAsteroids();
+    ship.invulnerable = 1f;
+    final int before = (int) field(play, "beeps");
+    // from behind, where the autopilot does not shoot: there in 1.2 s
+    final float way = World.BIG_RADIUS + World.SHIP_RADIUS + 1.2f * 15f;
+    world.addAsteroid(Asteroid.Size.BIG, new Vector3f(ship.position).add(0f, 0f, way),
+        new Vector3f(ship.velocity).add(0f, 0f, -15f));
+
+    options.threatWarning = ThreatWarning.Mode.OFF;
+    e.runTicks(1);
+    assertTrue(((List<?>) field(play, "threats")).isEmpty(), "off: no warning");
+    assertEquals(before, (int) field(play, "beeps"), "off: no beep");
+
+    options.threatWarning = ThreatWarning.Mode.SOUND_ONLY;
+    e.runTicks(1);
+    assertEquals(before + 1, (int) field(play, "beeps"), "beeped for");
+    assertTrue(((List<?>) call(play, "markedThreats")).isEmpty(), "but not marked");
+
+    options.threatWarning = ThreatWarning.Mode.MARKERS_AND_SOUND;
+    e.runTicks(1);
+    assertEquals(1, ((List<?>) call(play, "markedThreats")).size(), "marked");
+    assertTrue(ship.alive && ship.invulnerable > 0.9f, "all that with the shield still on: " + ship.invulnerable);
   }
 
   @Test
