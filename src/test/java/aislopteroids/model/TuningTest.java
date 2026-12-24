@@ -8,7 +8,10 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
+import java.util.function.Function;
 
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -187,6 +190,61 @@ class TuningTest {
     assertTrue(loaded.problems().get(0).contains("at most 1"));
     assertEquals(new Tuning().scoutChance, loaded.tuning().scoutChance);
     assertEquals(1f, loaded.tuning().scoutDodgeChance);
+  }
+
+  @Test
+  void aMinimumOfATenthIsAccepted() throws IOException {
+    final Map<String, Function<Tuning, Float>> settings = Map.of(
+        "ship.respawnDelay", t -> t.respawnDelay,
+        "gun.bulletTime", t -> t.bulletTime,
+        "gun.recharge", t -> t.batteryRecharge,
+        "enemy.fireInterval", t -> t.enemyFireInterval,
+        "enemy.bulletTime", t -> t.enemyBulletTime,
+        "scout.fireInterval", t -> t.scoutFireInterval);
+    for (var setting : settings.entrySet()) {
+      final var loaded = parse(setting.getKey() + " = 0.1");
+      assertTrue(loaded.problems().isEmpty(), loaded.problems().toString());
+      assertEquals(1, loaded.overrides(), setting.getKey());
+      assertEquals(0.1f, setting.getValue().apply(loaded.tuning()), setting.getKey());
+    }
+  }
+
+  @Test
+  void everySettingAcceptsTheLimitsItsMessagesState() throws IOException {
+    for (String key : Tuning.keys()) {
+      // a setting without a maximum of its own states a huge number here, which it must accept too
+      for (String[] limit : new String[][] {{"-Infinity", "must be at least "}, {"Infinity", "must be at most "}}) {
+        final var refused = parse(key + " = " + limit[0]).problems();
+        final var start = key + " = " + limit[0] + ": " + limit[1];
+        assertEquals(1, refused.size(), key + ": " + refused);
+        assertTrue(refused.getFirst().startsWith(start), refused.toString());
+        final var stated = refused.getFirst().substring(start.length());
+        // problems with other settings are fine, e.g. a rocks.maxSpeed of 0 is below rocks.minSpeed
+        final var atLimit = parse(key + " = " + stated).problems();
+        assertTrue(atLimit.stream().noneMatch(p -> p.startsWith(key + " = ")), atLimit.toString());
+      }
+    }
+  }
+
+  @Test
+  void valuesOutsideTheLimitsAreStillRefused() throws IOException {
+    final var loaded = parse("""
+        ship.respawnDelay = 0.09
+        gun.bulletTime = NaN
+        scout.chance = 1.01
+        enemy.waitCutPerWave = 0.61
+        """);
+    assertEquals(Set.of(
+        "ship.respawnDelay = 0.09: must be at least 0.1",
+        "gun.bulletTime = NaN: must be at least 0.1",
+        "scout.chance = 1.01: must be at most 1",
+        "enemy.waitCutPerWave = 0.61: must be at most 0.6"), Set.copyOf(loaded.problems()));
+    assertFalse(loaded.custom());
+    final var d = new Tuning();
+    assertEquals(d.respawnDelay, loaded.tuning().respawnDelay);
+    assertEquals(d.bulletTime, loaded.tuning().bulletTime);
+    assertEquals(d.scoutChance, loaded.tuning().scoutChance);
+    assertEquals(d.enemyWaitCutPerWave, loaded.tuning().enemyWaitCutPerWave);
   }
 
   @Test

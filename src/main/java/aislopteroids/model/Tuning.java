@@ -96,21 +96,26 @@ public final class Tuning {
   public int scoreScoutDestroyed = 1500;
 
   /** One tunable value: its key in the file, a description, the range that makes sense, and how to set it. */
-  private record Param(String key, String description, float min, float max, boolean integer,
+  private record Param(String key, String description, double min, double max, boolean integer,
       Function<Tuning, Number> get, BiConsumer<Tuning, Number> set) {
   }
 
   private static final Map<String, Param> PARAMS = new LinkedHashMap<>();
 
+  /** A limit as it is written and shown: {@code 0.1f} itself is slightly more than 0.1 and would refuse 0.1. */
+  private static double stated(float limit) {
+    return Double.parseDouble(Float.toString(limit));
+  }
+
   private static void f(String key, String description, float min, Function<Tuning, Number> get,
       BiConsumer<Tuning, Number> set) {
-    PARAMS.put(key, new Param(key, description, min, Float.MAX_VALUE, false, get, set));
+    PARAMS.put(key, new Param(key, description, stated(min), Float.MAX_VALUE, false, get, set));
   }
 
   /** A fraction or chance: at most {@code max}. */
   private static void f(String key, String description, float min, float max, Function<Tuning, Number> get,
       BiConsumer<Tuning, Number> set) {
-    PARAMS.put(key, new Param(key, description, min, max, false, get, set));
+    PARAMS.put(key, new Param(key, description, stated(min), stated(max), false, get, set));
   }
 
   private static void i(String key, String description, int min, Function<Tuning, Number> get,
