@@ -17,7 +17,8 @@ import engine.render.UiCanvas;
  * Over the finished game (whose rocks keep drifting): the score, what destroyed the last ship, and the difficulty's table of the ten best. A score
  * that makes the table first asks for a name (typed, Enter to save; the last name is offered). Then Enter or a click
  * plays again, and Q goes back to the title screen. A click and the gamepad's A also fire, so they count only once the
- * player has stopped firing for a second ({@link #QUIET}); Enter and Start always do.
+ * player has stopped firing for a second ({@link #QUIET}), and the hints offer a click only then; Enter and Start always
+ * do.
  */
 final class GameOverState implements GameState {
   /** Seconds without any fire input before a click or A counts. */
@@ -41,6 +42,8 @@ final class GameOverState implements GameState {
   private float savedAt = -10f;
   /** Seconds since a fire input was last pressed or held, from the start of this screen at the earliest. */
   private float quiet;
+  /** Seconds the last step took, to tell what a click in the next one would do. */
+  private float step;
   /** Keys (as upper-case characters) held since before this screen: their auto-repeat is not typing. */
   private final Set<Character> held = new HashSet<>();
 
@@ -77,7 +80,8 @@ final class GameOverState implements GameState {
   @Override
   public void update(Engine engine, double dt) {
     final boolean first = this.time == 0f;
-    this.time += (float) dt;
+    this.step = (float) dt;
+    this.time += this.step;
     this.play.drift(engine, (float) dt);
     final var input = engine.input();
     final boolean clicked = clickedAfterQuiet(input, (float) dt);
@@ -96,7 +100,7 @@ final class GameOverState implements GameState {
         }
       }
       // Enter, a click, or (on a gamepad, which cannot type) Start or A
-      if (this.time > 0.8f && (done || clicked || start)) {
+      if (shownLongEnough(this.time) && (done || clicked || start)) {
         this.rank = this.game.recordScore(this.difficulty, this.name.toString(), this.score, this.wave);
         this.table = this.game.highScores(this.difficulty);
         this.naming = false;
@@ -104,7 +108,7 @@ final class GameOverState implements GameState {
       }
       return;
     }
-    if (this.time < 1.5f || this.time - this.savedAt < 0.6f) {
+    if (!shownLongEnough(this.time)) {
       return; // the key or click that ended the game (or saved the name) does not also start the next one
     }
     if (start || clicked) {
@@ -120,11 +124,26 @@ final class GameOverState implements GameState {
   /** Whether there was a click or a press of the gamepad's A, with a quiet second before it. Call once per step. */
   private boolean clickedAfterQuiet(InputState input, float dt) {
     final boolean pressed = this.clicks.clicked() | padPressed(input, Gamepad.BUTTON_A);
-    final boolean wasQuiet = this.quiet > QUIET - dt / 2f; // half a step of tolerance: the steps' sum is not exact
+    final boolean wasQuiet = quietLongEnough(dt);
     final boolean firing = pressed || input.isMouseDown(InputState.BUTTON_LEFT) || input.isActionDown("fire")
         || input.wasActionPressed("fire");
     this.quiet = firing ? 0f : this.quiet + dt;
     return pressed && wasQuiet;
+  }
+
+  /** Whether nothing was fired for {@link #QUIET} before a step of this length. */
+  private boolean quietLongEnough(float dt) {
+    return this.quiet > QUIET - dt / 2f; // half a step of tolerance: the steps' sum is not exact
+  }
+
+  /** Whether, at this time, the name can be saved or (once there is none to type) the next game started. */
+  private boolean shownLongEnough(float at) {
+    return this.naming ? at > 0.8f : at >= 1.5f && at - this.savedAt >= 0.6f;
+  }
+
+  /** Whether a click in the next step would save the name or start the next game. */
+  private boolean clickWouldCount() {
+    return quietLongEnough(this.step) && shownLongEnough(this.time + this.step);
   }
 
   private static boolean padPressed(InputState input, int button) {
@@ -187,7 +206,8 @@ final class GameOverState implements GameState {
       final var cursor = (this.time * 2f) % 1f < 0.5f ? "_" : " ";
       Hud.centered(ui, "Your name:  " + this.name + cursor, width, y, 1.8f, 1f, 1f, 1f, 1f);
       y += Hud.lineHeight(ui, 1.8f) + 14f;
-      Hud.centered(ui, "Type your name, then Enter (or click) to save it", width, y, 1.1f, 0.8f, 0.8f, 0.85f, blink);
+      Hud.centered(ui, clickWouldCount() ? "Type your name, then Enter (or click) to save it"
+          : "Type your name, then Enter to save it", width, y, 1.1f, 0.8f, 0.8f, 0.85f, blink);
       return;
     }
 
@@ -210,8 +230,8 @@ final class GameOverState implements GameState {
           y, scale);
     }
     if (this.time > 1.5f) {
-      Hud.centered(ui, "Enter or click: play again      Q: title screen", width, Math.max(y + 18f, height * 0.88f),
-          1.3f, 1f, 1f, 1f, blink);
+      Hud.centered(ui, (clickWouldCount() ? "Enter or click" : "Enter") + ": play again      Q: title screen", width,
+          Math.max(y + 18f, height * 0.88f), 1.3f, 1f, 1f, 1f, blink);
     }
   }
 }
