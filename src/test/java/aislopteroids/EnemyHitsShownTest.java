@@ -63,8 +63,9 @@ class EnemyHitsShownTest {
 
   @Test
   void pipsMakeTheLabelWider() {
+    Hud.screen(1280, 720);
     assertEquals(0f, Hud.pipsWidth(0));
     assertTrue(Hud.pipsWidth(3) > Hud.pipsWidth(2));
-    assertEquals(3 * (Hud.PIP + Hud.PIP_GAP), Hud.pipsWidth(3), 1e-6f);
+    assertEquals(3 * (Hud.pip() + Hud.pipGap()), Hud.pipsWidth(3), 1e-6f);
   }
 }

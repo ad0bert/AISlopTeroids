@@ -111,7 +111,8 @@ The numbers below are for Normal.
   get brackets too while they are on screen, fainter as they fade (all markers are drawn over the radar); the arrow shows only while no copy of it is on
   screen, and points to the nearest one. The enemy ship is marked the same way. Every marker's label (and its pips)
   sits on a dark, see-through backing, so it reads over the bright cockpit dashboard too, and stays whole on
-  screen when the marked thing is near an edge (above its brackets near the bottom). A rock or an enemy shot that will hit
+  screen when the marked thing is near an edge (above its brackets near the bottom); the pips and the backing grow
+  with the label's text in a bigger window (twice the size at 1440p, three times at 4K). A rock or an enemy shot that will hit
   you within 1.5 seconds if nothing changes course gets a red bracket, or a red arrow at the edge of the screen when
   it's out of view, labelled with the seconds left (a rock that is one of the last three then shows only this red
   marker); on the radar it is red with a square ring around it (enemy shots show on the radar only then), and a short
