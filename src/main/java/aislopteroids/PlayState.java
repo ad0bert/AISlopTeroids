@@ -376,14 +376,18 @@ final class PlayState extends LevelState {
   }
 
   /**
-   * The ship's own displays: markers for the enemy ship, the last rocks and what is about to hit, and the radar. While
-   * the ship is gone the view is the pulled-back camera's, so they are not drawn. The markers are placed as seen from
-   * the camera ({@code eye}, behind the ship in the view from behind it), the radar is the ship's.
+   * The ship's own displays: the radar and, above it, markers for the enemy ship, the last rocks and what is about to
+   * hit. While the ship is gone the view is the pulled-back camera's, so they are not drawn. The markers are placed as
+   * seen from the camera ({@code eye}, behind the ship in the view from behind it), the radar is the ship's.
    */
   private void shipHud(UiCanvas ui, int width, int height, Vector3f shipAt, Vector3f eye) {
     final var view = this.camera.transform().rotation();
     final float fov = this.camera.get(Camera.class).fovDegrees;
     final var threats = markedThreats();
+    // first: its see-through backdrop would darken a marker below it to look like a copy fading out far away
+    if (this.game.options().radar) {
+      Radar.draw(ui, width, height, this.world, shipAt, view, threats);
+    }
     final var rocks = this.world.asteroids();
     if (rocks.size() < MARK_ROCKS_BELOW) {
       final var toRock = new Vector3f();
@@ -414,9 +418,6 @@ final class PlayState extends LevelState {
       if (!Hud.brackets(ui, width, height, to, view, fov, label, c[0], c[1], c[2], 1f)) {
         Hud.arrow(ui, width, height, to, view, label, c[0], c[1], c[2]);
       }
-    }
-    if (this.game.options().radar) {
-      Radar.draw(ui, width, height, this.world, shipAt, view, threats);
     }
   }
 

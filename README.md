@@ -108,7 +108,7 @@ The numbers below are for Normal.
 - **Finding things:** the radar in the bottom right shows every rock and the enemy ship around you, seen from above
   with your view pointing up. A line from each blip shows whether it is above or below you. When only three rocks are
   left, each gets a marker on screen, or an arrow at the edge when it's behind you. Its copies beyond the arena's walls
-  get brackets too while they are on screen, fainter as they fade; the arrow shows only while no copy of it is on
+  get brackets too while they are on screen, fainter as they fade (all markers are drawn over the radar); the arrow shows only while no copy of it is on
   screen, and points to the nearest one. The enemy ship is marked the same way. Every marker's label (and its pips)
   sits on a dark, see-through backing, so it reads over the bright cockpit dashboard too. A rock or an enemy shot that will hit
   you within 1.5 seconds if nothing changes course gets a red bracket, or a red arrow at the edge of the screen when
