@@ -1,5 +1,6 @@
 package aislopteroids;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -14,7 +15,10 @@ import org.junit.jupiter.api.Test;
 import engine.render.UiCanvas;
 import engine.render.UiFont;
 
-/** The dark backing behind marker labels (and their pips), so they read over the bright cockpit dashboard. */
+/**
+ * The dark backing behind marker labels (and their pips), so they read over the bright cockpit dashboard, and the sizes
+ * of the markers and the crosshair, which grow with the window.
+ */
 class MarkerBackingTest {
   /**
    * Keeps every rectangle and text drawn, measuring every character as half the font's size wide and a line as 1.25
@@ -60,6 +64,10 @@ class MarkerBackingTest {
   private static final float[] RED = { 1f, 0.3f, 0.25f };
   /** Window heights at zoom 1, 2 and 3 (720p, 1440p, 4K), with their 16:9 widths. */
   private static final int[][] SCREENS = { { 1280, 720 }, { 2560, 1440 }, { 3840, 2160 } };
+
+  /** Width, height and the zoom expected there; a window smaller than 720 px does not shrink anything. */
+  private static final int[][] SCALED_SCREENS = { { 800, 600, 1 }, { 1280, 720, 1 }, { 2560, 1440, 2 },
+      { 3840, 2160, 3 } };
 
   @Test
   void pipsAndPaddingAreTheirSizeAtZoomOneTimesTheZoom() {
@@ -173,6 +181,83 @@ class MarkerBackingTest {
       }
     }
     Hud.screen(1280, 720);
+  }
+
+  @Test
+  void bracketsAreTheirSizeAtZoomOneTimesTheZoom() {
+    // the nearest (biggest), a middling and the farthest (smallest) brackets: half their size at zoom 1
+    final float[][] sizes = { { 5f, 60f }, { 40f, 30f }, { 200f, 14f } };
+    for (int[] screen : SCALED_SCREENS) {
+      final int width = screen[0];
+      final int height = screen[1];
+      final float z = screen[2];
+      for (float[] size : sizes) {
+        Hud.screen(width, height);
+        final var ui = new Recording();
+        assertTrue(Hud.brackets(ui, width, height, new Vector3f(0f, 0f, -size[0]), new Quaternionf(), 70f, "ROCK",
+            RED[0], RED[1], RED[2], 1f));
+        final float s = size[1];
+        final float[][] atZoomOne = { // two strokes per corner, 10 by 2, from the corner inwards
+            { -s, -s, 10f, 2f }, { -s, -s, 2f, 10f }, { s - 10f, -s, 10f, 2f }, { s - 2f, -s, 2f, 10f },
+            { -s, s - 2f, 10f, 2f }, { -s, s - 10f, 2f, 10f }, { s - 10f, s - 2f, 10f, 2f },
+            { s - 2f, s - 10f, 2f, 10f } };
+        assertScaled(atZoomOne, ui.coloured(), width / 2f, height / 2f, z,
+            "brackets " + size[0] + " m away, " + height);
+      }
+    }
+    Hud.screen(1280, 720);
+  }
+
+  @Test
+  void edgeArrowsAreTheirSizeAtZoomOneTimesTheZoom() {
+    for (int[] screen : SCALED_SCREENS) {
+      final int width = screen[0];
+      final int height = screen[1];
+      final float z = screen[2];
+      Hud.screen(width, height);
+      final var ui = new Recording();
+      Hud.arrow(ui, width, height, new Vector3f(1f, 0f, 0f), new Quaternionf(), "ROCK", RED[0], RED[1], RED[2]);
+      final float[][] atZoomOne = { // from the first dot's middle to the right: 8 to 3.5 px, 7 px apart
+          { -4f, -4f, 8f, 8f }, { 7f - 3.25f, -3.25f, 6.5f, 6.5f }, { 14f - 2.5f, -2.5f, 5f, 5f },
+          { 21f - 1.75f, -1.75f, 3.5f, 3.5f } };
+      final float x = width / 2f + 0.4f * height;
+      assertScaled(atZoomOne, ui.coloured(), x, height / 2f, z, "arrow, " + height);
+      final float[] box = ui.backing();
+      assertEquals(10f * z, x - (box[0] + box[2]), 1e-3f, "from the backing to the first dot's middle, " + height);
+    }
+    Hud.screen(1280, 720);
+  }
+
+  @Test
+  void theCrosshairIsItsSizeAtZoomOneTimesTheZoomAndTheShieldLabelKeepsClearOfIt() {
+    for (int[] screen : SCALED_SCREENS) {
+      final int width = screen[0];
+      final int height = screen[1];
+      final float z = screen[2];
+      Hud.screen(width, height);
+      final var ui = new Recording();
+      Hud.crosshair(ui, width, height);
+      final float[][] atZoomOne = { { -10f, -1f, 7f, 2f }, { 3f, -1f, 7f, 2f }, { -1f, -10f, 2f, 7f },
+          { -1f, 3f, 2f, 7f } };
+      assertScaled(atZoomOne, ui.coloured(), width / 2f, height / 2f, z, "crosshair, " + height);
+      final float shield = Hud.belowCrosshair(height);
+      assertEquals(height / 2f + 24f * z, shield, 1e-3f, "the shield label, " + height);
+      for (float[] bar : ui.coloured()) {
+        assertTrue(bar[1] + bar[3] < shield, "the shield label is clear of the crosshair, " + height);
+      }
+    }
+    Hud.screen(1280, 720);
+  }
+
+  /** The rectangles (x, y from {@code cx, cy}, width, height at zoom 1) are drawn {@code z} times as big, in order. */
+  private static void assertScaled(float[][] atZoomOne, List<float[]> drawn, float cx, float cy, float z, String what) {
+    assertEquals(atZoomOne.length, drawn.size(), what);
+    for (int i = 0; i < atZoomOne.length; i++) {
+      final float[] e = atZoomOne[i];
+      final float[] r = drawn.get(i);
+      final var expected = new float[] { cx + e[0] * z, cy + e[1] * z, e[2] * z, e[3] * z };
+      assertArrayEquals(expected, new float[] { r[0], r[1], r[2], r[3] }, 1e-2f, what + " px, rectangle " + i);
+    }
   }
 
   @Test

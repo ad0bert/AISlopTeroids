@@ -116,13 +116,23 @@ final class Hud {
     return new float[] { left - padX, top - padY, labelWidth + pipsWidth(pips) + 2f * padX, h + 2f * padY };
   }
 
+  /** The crosshair in the middle: four bars, growing with the window like the text. */
   static void crosshair(UiCanvas ui, int width, int height) {
     final float cx = width / 2f;
     final float cy = height / 2f;
-    ui.drawRect(cx - 10f, cy - 1f, 7f, 2f, 0.6f, 1f, 0.8f, 0.85f);
-    ui.drawRect(cx + 3f, cy - 1f, 7f, 2f, 0.6f, 1f, 0.8f, 0.85f);
-    ui.drawRect(cx - 1f, cy - 10f, 2f, 7f, 0.6f, 1f, 0.8f, 0.85f);
-    ui.drawRect(cx - 1f, cy + 3f, 2f, 7f, 0.6f, 1f, 0.8f, 0.85f);
+    final float inner = 3f * zoom; // from the middle to where a bar starts
+    final float length = 7f * zoom;
+    final float thick = 2f * zoom;
+    final float outer = inner + length;
+    ui.drawRect(cx - outer, cy - thick / 2f, length, thick, 0.6f, 1f, 0.8f, 0.85f);
+    ui.drawRect(cx + inner, cy - thick / 2f, length, thick, 0.6f, 1f, 0.8f, 0.85f);
+    ui.drawRect(cx - thick / 2f, cy - outer, thick, length, 0.6f, 1f, 0.8f, 0.85f);
+    ui.drawRect(cx - thick / 2f, cy + inner, thick, length, 0.6f, 1f, 0.8f, 0.85f);
+  }
+
+  /** Where the line under the crosshair (the shield's countdown) starts: always clear of the crosshair's lower bar. */
+  static float belowCrosshair(int height) {
+    return height / 2f + 24f * zoom;
   }
 
   /**
@@ -214,8 +224,8 @@ final class Hud {
     final float x = width / 2f + dx * ring;
     final float y = height / 2f + dy * ring;
     for (int i = 0; i < 4; i++) { // a short dotted arrow
-      final float t = i * 7f;
-      final float size = 8f - i * 1.5f;
+      final float t = i * 7f * zoom;
+      final float size = (8f - i * 1.5f) * zoom;
       ui.drawRect(x + dx * t - size / 2f, y + dy * t - size / 2f, size, size, r, g, b, 0.9f);
     }
     final float w = width(ui, label, 1f);
@@ -270,8 +280,17 @@ final class Hud {
     }
   }
 
-  /** How far the label of an edge arrow keeps from the arrow's first (biggest) dot, in pixels. */
-  static final float ARROW_GAP = 10f;
+  /**
+   * How far the label of an edge arrow keeps from the middle of the arrow's first (biggest) dot, in pixels at zoom 1:
+   * {@link #arrowGap} now.
+   */
+  private static final float ARROW_GAP = 10f;
+
+  /** How far the label of an edge arrow keeps from the middle of its first dot now: grows with the dots. */
+  static float arrowGap() {
+    return ARROW_GAP * zoom;
+  }
+
   /** How many times a label is moved further inwards when it would cover a label already drawn. */
   private static final int ARROW_LABEL_TRIES = 3;
 
@@ -286,7 +305,7 @@ final class Hud {
     final float depth = Math.abs(dx) * w + Math.abs(dy) * h;
     float[] first = null;
     for (int k = 0; k <= ARROW_LABEL_TRIES; k++) {
-      final float back = depth / 2f + ARROW_GAP + k * (depth + 2f);
+      final float back = depth / 2f + arrowGap() + k * (depth + 2f);
       final float[] at = { x - dx * back - w / 2f, y - dy * back - h / 2f, w, h };
       if (first == null) {
         first = at;
@@ -339,7 +358,7 @@ final class Hud {
     }
     final float x = (nx * 0.5f + 0.5f) * width;
     final float y = (0.5f - ny * 0.5f) * height;
-    final float s = Math.max(14f, Math.min(60f, 300f / local.length() * 4f));
+    final float s = bracketsHalfSize(local.length());
     corner(ui, x - s, y - s, 1, 1, r, g, b, alpha);
     corner(ui, x + s, y - s, -1, 1, r, g, b, alpha);
     corner(ui, x - s, y + s, 1, -1, r, g, b, alpha);
@@ -354,6 +373,14 @@ final class Hud {
     text(ui, label, left, top, 1f, r, g, b, alpha);
     pips(ui, left + w, top, h, pips, r, g, b, alpha);
     return true;
+  }
+
+  /**
+   * Half the size of the brackets around something {@code distance} away, now: smaller the further away, between a
+   * minimum and a maximum. All of it grows with the window, as the thing in the brackets does.
+   */
+  static float bracketsHalfSize(float distance) {
+    return Math.max(14f, Math.min(60f, 1200f / distance)) * zoom;
   }
 
   /**
@@ -377,7 +404,9 @@ final class Hud {
   }
 
   private static void corner(UiCanvas ui, float x, float y, int sx, int sy, float r, float g, float b, float alpha) {
-    ui.drawRect(sx > 0 ? x : x - 10f, sy > 0 ? y : y - 2f, 10f, 2f, r, g, b, 0.9f * alpha);
-    ui.drawRect(sx > 0 ? x : x - 2f, sy > 0 ? y : y - 10f, 2f, 10f, r, g, b, 0.9f * alpha);
+    final float length = 10f * zoom;
+    final float thick = 2f * zoom;
+    ui.drawRect(sx > 0 ? x : x - length, sy > 0 ? y : y - thick, length, thick, r, g, b, 0.9f * alpha);
+    ui.drawRect(sx > 0 ? x : x - thick, sy > 0 ? y : y - length, thick, length, r, g, b, 0.9f * alpha);
   }
 }

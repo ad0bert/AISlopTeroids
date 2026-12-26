@@ -107,19 +107,19 @@ The numbers below are for Normal.
   tables are on the title screen, in turn with the controls, and are kept in your user data directory.
 - **Finding things:** the radar in the bottom right shows every rock and the enemy ship around you, seen from above
   with your view pointing up. A line from each blip shows whether it is above or below you. When only three rocks are
-  left, each gets a marker on screen, or an arrow at the edge when it's behind you. Its copies beyond the arena's walls
-  get brackets too while they are on screen, fainter as they fade (all markers are drawn over the radar); the arrow shows only while no copy of it is on
-  screen, and points to the nearest one. The enemy ship is marked the same way. Every marker's label (and its pips)
-  sits on a dark, see-through backing, so it reads over the bright cockpit dashboard too, and stays whole on
-  screen when the marked thing is near an edge (above its brackets near the bottom); the pips and the backing grow
-  with the label's text in a bigger window (twice the size at 1440p, three times at 4K). A rock or an enemy shot that will hit
-  you within 1.5 seconds if nothing changes course gets a red bracket, or a red arrow at the edge of the screen when
-  it's out of view, labelled with the seconds left (a rock that is one of the last three then shows only this red
-  marker); on the radar it is red with a square ring around it (enemy shots show on the radar only then), and a short
-  double beep sounds when a new one comes (at most once a second). While your ship is shielded, only what will hit it
-  within those 1.5 seconds once the shield has run out is warned of, a rock still touching the ship at that moment
-  too; what the shield takes care of is not. The "Threat warning" option turns the red markers off ("Sound only": just
-  the beep) or the whole warning ("Off"); either way your best scores count as usual.
+  left, each gets a marker on screen, or an arrow at the edge when it's behind you. Its copies beyond the arena's
+  walls get brackets too while they are on screen, fainter as they fade; the arrow shows only while no copy of it is
+  on screen, and points to the nearest one. The enemy ship is marked the same way. All markers are drawn over the
+  radar. Every marker's label (and its pips) sits on a dark, see-through backing, so it reads over the bright cockpit
+  dashboard too, and stays whole on screen when the marked thing is near an edge (above its brackets near the bottom).
+  In a bigger window the brackets, the arrows, the pips and the backing grow with the label's text (twice the size at
+  1440p, three times at 4K), and so does the crosshair. A rock or an enemy shot that will hit you within 1.5 seconds
+  if nothing changes course gets a red bracket, or a red arrow at the edge of the screen when it's out of view,
+  labelled with the seconds left (a rock that is one of the last three then shows only this red marker); on the radar
+  it is red with a square ring around it (enemy shots show on the radar only then), and a short double beep sounds
+  when a new one comes (at most once a second). While your ship is shielded, you are only warned of what will still
+  hit it once the shield is gone. The "Threat warning" option turns the red markers off ("Sound only": just the beep)
+  or the whole warning ("Off"); either way your best scores count as usual.
 - **Wrap-around:** the arena is a cube 240 m across, and it wraps around: what leaves on one side comes back on the
   other. You see through its walls: everything is drawn where it is nearest to you and again at its copies beyond the walls, up to about 250 m away,
   fading out from 210 m (just past the arena's farthest corner, so the nearest copy of anything is always solid). So
