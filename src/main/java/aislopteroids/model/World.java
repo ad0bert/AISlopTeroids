@@ -774,8 +774,9 @@ public final class World {
   /**
    * The rocks and enemy shots that will touch the ship within {@code seconds} if everything keeps its current velocity
    * (bounces are not foreseen), the soonest first. Wrap-around counts: something may come through the arena's walls,
-   * also when its nearest copy is not the one on course. Shots count only while they last. Empty while there is no ship
-   * or it is gone; whether it is shielded is up to the caller.
+   * also when its nearest copy is not the one on course. Shots count only while they last. What touches a shielded ship
+   * counts from the moment its shield has run out: not at all if it is gone by then, and at that moment if it is still
+   * touching. Empty while there is no ship or it is gone.
    */
   public List<Threat> threats(float seconds) {
     final List<Threat> out = new ArrayList<>();
@@ -803,17 +804,22 @@ public final class World {
   }
 
   /**
-   * When something at {@code position}, moving at {@code velocity}, first touches the ship within {@code within}
-   * seconds, trying its copies beyond the arena's walls too; -1 if it does not. {@code offset} gets the way from the
-   * ship to the copy that hits.
+   * When something at {@code position}, moving at {@code velocity}, first touches the ship without its shield within
+   * {@code within} seconds, trying its copies beyond the arena's walls too; -1 if it does not. {@code offset} gets the
+   * way from the ship to the copy that hits, as it is now.
    */
   private float hitTime(Vector3f position, Vector3f velocity, float radius, float within, Vector3f offset) {
+    final float shield = this.ship.invulnerable;
+    if (shield > within) {
+      return -1f; // the shield outlasts it
+    }
     final var nearest = delta(this.ship.position, position, new Vector3f());
     final var closing = new Vector3f(velocity).sub(this.ship.velocity);
     final float reach = SHIP_RADIUS + radius;
     final float far = reach + closing.length() * within; // copies further away than this cannot get here in time
     final float span = 2f * arena();
     final var p = new Vector3f();
+    final var atShieldEnd = new Vector3f();
     float best = -1f;
     for (int x = -1; x <= 1; x++) {
       for (int y = -1; y <= 1; y++) {
@@ -822,9 +828,10 @@ public final class World {
           if (p.lengthSquared() > far * far) {
             continue;
           }
-          final float t = contactTime(p, closing, reach, within);
-          if (t >= 0f && (best < 0f || t < best)) {
-            best = t;
+          p.fma(shield, closing, atShieldEnd);
+          final float t = contactTime(atShieldEnd, closing, reach, within - shield);
+          if (t >= 0f && (best < 0f || shield + t < best)) {
+            best = shield + t;
             offset.set(p);
           }
         }
