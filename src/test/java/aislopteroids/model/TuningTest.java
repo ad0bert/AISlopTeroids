@@ -194,8 +194,8 @@ class TuningTest {
     final var file = this.dir.resolve("tuning.example.properties");
     Tuning.writeExample(file);
     final var text = Files.readString(file);
-    assertTrue(text.contains("(Easy: 6, Hard: 12)\n#rocks.firstWave = 10"), text);
-    assertTrue(text.contains("(Hard: 2)\n#ship.shieldTime = 3"), text);
+    assertTrue(text.contains("(Easy: 6, Hard: 12); whole number, at least 1\n#rocks.firstWave = 10"), text);
+    assertTrue(text.contains("(Hard: 2); at least 0\n#ship.shieldTime = 3"), text);
   }
 
   @Test
@@ -206,8 +206,8 @@ class TuningTest {
     final var file = this.dir.resolve("tuning.example.properties");
     Tuning.writeExample(file);
     final var text = Files.readString(file);
-    assertTrue(text.contains("a big rock counts 2, a small one 1 (0 = no limit) (Easy: 30, Hard: 60)\n"
-        + "#waves.crowdLimit = 40"), text);
+    assertTrue(text.contains("a big rock counts 2, a small one 1 (0 = no limit) (Easy: 30, Hard: 60)"
+        + "; whole number, at least 0\n#waves.crowdLimit = 40"), text);
 
     final var negative = parse("waves.crowdLimit = -1");
     assertEquals(1, negative.problems().size(), negative.problems().toString());
