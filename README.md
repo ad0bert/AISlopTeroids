@@ -138,7 +138,8 @@ The numbers in the rules above are defaults. Speeds, timings, wave sizes, the en
 hyperspace and the arena size can all be changed without rebuilding:
 
 1. Start the game once. It writes `tuning.example.properties` into your config directory, listing every value with its
-   default (Normal's, with Easy's and Hard's in brackets where they differ) and what it does:
+   default (Normal's, with Easy's and Hard's in brackets where they differ), what it does and its limits
+   (the smallest value, the largest if there is one, and whether it must be a whole number):
    - Linux: `~/.config/ai-slop-teroids`
    - macOS: `~/Library/Application Support/ai-slop-teroids`
    - Windows: `%APPDATA%\ai-slop-teroids`

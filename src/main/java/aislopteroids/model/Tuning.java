@@ -202,7 +202,7 @@ public final class Tuning {
         0.6f, t -> t.enemyWaitCutPerWave, (t, v) -> t.enemyWaitCutPerWave = v.floatValue());
     i("scout.fromWave", "first wave a scout can come in", 1, t -> t.scoutFromWave,
         (t, v) -> t.scoutFromWave = v.intValue());
-    f("scout.chance", "from then on, the chance that an enemy ship is a scout (0 to 1)", 0f, 1f, t -> t.scoutChance,
+    f("scout.chance", "from then on, the chance that an enemy ship is a scout", 0f, 1f, t -> t.scoutChance,
         (t, v) -> t.scoutChance = v.floatValue());
     i("scout.health", "hits a scout takes", 1, t -> t.scoutHealth, (t, v) -> t.scoutHealth = v.intValue());
     f("scout.speed", "metres per second", 0f, t -> t.scoutSpeed, (t, v) -> t.scoutSpeed = v.floatValue());
@@ -211,7 +211,7 @@ public final class Tuning {
         (t, v) -> t.scoutFireInterval = v.floatValue());
     f("scout.aimErrorDegrees", "how far off its aim may be", 0f, t -> t.scoutAimErrorDegrees,
         (t, v) -> t.scoutAimErrorDegrees = v.floatValue());
-    f("scout.dodgeChance", "the chance that it sees a shot coming and swerves (0 to 1)", 0f, 1f,
+    f("scout.dodgeChance", "the chance that it sees a shot coming and swerves", 0f, 1f,
         t -> t.scoutDodgeChance, (t, v) -> t.scoutDodgeChance = v.floatValue());
     i("score.bigRock", "points for a big rock", 0, t -> t.scoreBigRock, (t, v) -> t.scoreBigRock = v.intValue());
     i("score.smallRock", "points for a small rock", 0, t -> t.scoreSmallRock,
@@ -223,6 +223,8 @@ public final class Tuning {
     i("score.scoutDestroyed", "points for destroying a scout", 0, t -> t.scoreScoutDestroyed,
         (t, v) -> t.scoreScoutDestroyed = v.intValue());
   }
+
+  private static final String WHOLE_NUMBER = "whole number";
 
   /** The game as released (Normal). */
   public Tuning() {
@@ -275,11 +277,11 @@ public final class Tuning {
       try {
         final double value = Double.parseDouble(text);
         if (Double.isNaN(value) || value < param.min()) {
-          problems.add(key + " = " + text + ": must be at least " + format(param.min()));
+          problems.add(key + " = " + text + ": must be " + atLeast(param));
         } else if (value > param.max()) {
-          problems.add(key + " = " + text + ": must be at most " + format(param.max()));
+          problems.add(key + " = " + text + ": must be " + atMost(param));
         } else if (param.integer() && value != Math.rint(value)) {
-          problems.add(key + " = " + text + ": must be a whole number");
+          problems.add(key + " = " + text + ": must be a " + WHOLE_NUMBER);
         } else {
           final Number number = param.integer() ? (Number) (int) value : (Number) (float) value;
           if (number.doubleValue() == param.get().apply(released).doubleValue()) {
@@ -339,7 +341,9 @@ public final class Tuning {
     return from(p, difficulty);
   }
 
-  /** Writes every key, commented out, with its default and what it does: a starting point for a tuning file. */
+  /**
+   * Writes every key, commented out, with its default, what it does and its limits: a starting point for a tuning file.
+   */
   public static void writeExample(Path file) throws IOException {
     final var d = new Tuning();
     try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
@@ -362,7 +366,7 @@ public final class Tuning {
             others.append(others.isEmpty() ? " (" : ", ").append(level.label).append(": ").append(format(v));
           }
         }
-        w.write("# " + p.description() + (others.isEmpty() ? "" : others + ")") + "\n");
+        w.write("# " + p.description() + (others.isEmpty() ? "" : others + ")") + "; " + limits(p) + "\n");
         w.write("#" + p.key() + " = " + format(p.get().apply(d)) + "\n");
       }
     }
@@ -371,6 +375,20 @@ public final class Tuning {
   /** The keys a tuning file can have, in file order. */
   public static List<String> keys() {
     return List.copyOf(PARAMS.keySet());
+  }
+
+  /** What a value must be, for the example file: in the words of the messages for refused values. */
+  private static String limits(Param p) {
+    return (p.integer() ? WHOLE_NUMBER + ", " : "") + atLeast(p)
+        + (p.max() < Float.MAX_VALUE ? ", " + atMost(p) : "");
+  }
+
+  private static String atLeast(Param p) {
+    return "at least " + format(p.min());
+  }
+
+  private static String atMost(Param p) {
+    return "at most " + format(p.max());
   }
 
   private static String format(Number n) {
