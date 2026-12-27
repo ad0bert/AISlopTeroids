@@ -109,8 +109,8 @@ The numbers below are for Normal.
   four hits and comes more often, scouts from wave 3, a 2-second shield, and an extra ship every 15,000 points.
 - **Best scores:** a game that makes the ten best of its difficulty asks for your name (type it, then Enter).
   A click (or `A` on a gamepad) saves the name or starts the next game too, but only once you have stopped firing for a
-  second, so shots fired as the last ship is lost skip nothing. The
-  tables are on the title screen, in turn with the controls, and are kept in your user data directory.
+  second, so shots fired as the last ship is lost skip nothing. The hint on the screen offers the click only when it works.
+  The tables are on the title screen, in turn with the controls, and are kept in your user data directory.
 - **Finding things:** the radar in the bottom right shows every rock and the enemy ship around you, seen from above
   with your view pointing up. A line from each blip shows whether it is above or below you. The blips and lines grow
   with the window, as the radar does (twice the size at 1440p, three times at 4K). When only three rocks are
