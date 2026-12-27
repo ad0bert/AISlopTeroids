@@ -221,4 +221,37 @@ class TurningAndThrustersTest {
       assertEquals(0f, Exhaust.thrusterStrength(i, 0f, 0f), "quiet without a turn");
     }
   }
+
+  @Test
+  void theStartPitchIsReadInDegreesAndABadValueStartsLevel() {
+    assertEquals(180f, Turning.startPitch("180"));
+    assertEquals(-90f, Turning.startPitch(" -90 "));
+    assertEquals(45.5f, Turning.startPitch("45.5"));
+    assertEquals(0f, Turning.startPitch(null), "absent: level, as without it");
+    assertEquals(0f, Turning.startPitch(""));
+    assertEquals(0f, Turning.startPitch("   "));
+    assertEquals(0f, Turning.startPitch("upside down"), "not a number: level, no crash");
+    assertEquals(0f, Turning.startPitch("NaN"));
+    assertEquals(0f, Turning.startPitch("Infinity"));
+  }
+
+  @Test
+  void aStartPitchTurnsTheShipAboutItsOwnRightAxisNoseUp() {
+    final var turn = new Turning();
+    turn.startPitched(90f);
+    assertTrue(degrees(forward(turn), new Vector3f(0f, 1f, 0f)) < 0.01f, "90: straight up " + forward(turn));
+    assertTrue(degrees(up(turn), new Vector3f(0f, 0f, 1f)) < 0.01f, "the top of the ship backwards " + up(turn));
+    turn.startPitched(180f);
+    assertTrue(degrees(forward(turn), new Vector3f(0f, 0f, 1f)) < 0.01f, "180: looking back " + forward(turn));
+    assertTrue(degrees(up(turn), new Vector3f(0f, -1f, 0f)) < 0.01f, "upside down " + up(turn));
+    assertEquals(0f, turn.yawSpeed);
+    assertEquals(0f, turn.pitchSpeed, "it starts at rest");
+    turn.startPitched(0f);
+    assertTrue(degrees(forward(turn), new Vector3f(0f, 0f, -1f)) < 0.01f, "0: level, as without it");
+    // steering stays relative to the ship: a little up from upside down turns it further over the top
+    turn.startPitched(180f);
+    turn.look(0f, 10f);
+    settle(turn);
+    assertTrue(forward(turn).y < -0.1f, "nose up, upside down, points to the world's floor " + forward(turn));
+  }
 }

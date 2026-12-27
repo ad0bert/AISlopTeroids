@@ -16,7 +16,8 @@ Everything (meshes, textures, sounds) is generated in code: no asset files.
     -Dengine.exitAfterFrames=600 -Dengine.captureMouse=false -Dengine.userDir=target/qa/profile \
     -Dengine.screenshot=target/qa/play.png -Daislopteroids.autopilot=true -jar target/dist/ai-slop-teroids.jar
   ```
-  Then open the PNG with Read. `-Daislopteroids.showOptions=true` shows the options panel instead.
+  Then open the PNG with Read. `-Daislopteroids.showOptions=true` shows the options panel instead;
+  `-Daislopteroids.startPitch=180` (degrees, nose up) starts the first ship upside down, to check the HUD while looping.
 
 ## Conventions
 - UTF-8, 2-space indent, final newline (.editorconfig).

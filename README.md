@@ -93,26 +93,33 @@ The numbers below are for Normal.
 - **Lives:** you have 3 ships, and every 10,000 points bring another. Touching a rock or the enemy ship, or being hit
   by its shot, costs one; the message says what got you (for example "SHIP LOST: HIT BY A ROCK", with the points
   if you rammed the enemy ship) and stays until the next ship appears, other messages showing below it; the game-over
-  screen names what destroyed your last ship. The next ship appears in the middle after 2 seconds, once no rock or
+  screen names what destroyed your last ship. When the ship that appears is your last one, "LAST SHIP" shows for 2.5
+  seconds, and the `SHIPS ▲` readout in the top right turns amber for as long as you fly your last ship (green again
+  once an extra ship comes). The next ship appears in the middle after 2 seconds, once no rock or
   enemy ship is within 25 m of it ("WAITING FOR A CLEAR SPACE" shows meanwhile); if the middle stays busy, it comes
   anyway 5 seconds later. Every ship, the first one too, is shielded for 3 seconds. Under the crosshair the HUD counts
   the shield down in whole seconds ("SHIELD 3", "SHIELD 2", "SHIELD 1", blinking in the last second); when it runs
   out, a soft falling tone sounds and "SHIELD DOWN" shows in amber for a second: from then on you can be hit.
 - **Hyperspace:** `E` jumps your ship to a random place in the arena and stops it. It gets you out of a tight spot,
-  but you might come out somewhere worse, and it needs 8 seconds before the next jump.
+  but you might come out somewhere worse, and it needs 8 seconds before the next jump. It never puts you inside a rock
+  or the enemy ship (it comes out at least 15 m from them), but it may still put you next to trouble, with a rock or a
+  shot already on its way.
 - **Difficulty:** Easy has fewer and slower rocks, 40 seconds between waves and a next wave that already waits above 30 rocks left, a slower enemy that aims worse and comes less often, scouts only from
   wave 7, and an extra ship every 7,500 points. Hard has more and faster rocks, 30 seconds between waves and a next wave that only waits above 60 rocks left, an enemy that is quicker, sharper, takes
   four hits and comes more often, scouts from wave 3, a 2-second shield, and an extra ship every 15,000 points.
-- **Best scores:** a game that makes the ten best of its difficulty asks for your name (type it, then Enter). The
-  tables are on the title screen, in turn with the controls, and are kept in your user data directory.
+- **Best scores:** a game that makes the ten best of its difficulty asks for your name (type it, then Enter).
+  A click (or `A` on a gamepad) saves the name or starts the next game too, but only once you have stopped firing for a
+  second, so shots fired as the last ship is lost skip nothing. The hint on the screen offers the click only when it works.
+  The tables are on the title screen, in turn with the controls, and are kept in your user data directory.
 - **Finding things:** the radar in the bottom right shows every rock and the enemy ship around you, seen from above
-  with your view pointing up. A line from each blip shows whether it is above or below you. When only three rocks are
-  left, each gets a marker on screen, or an arrow at the edge when it's behind you. Its copies beyond the arena's
-  walls get brackets too while they are on screen, fainter as they fade; the arrow shows only while no copy of it is
-  on screen, and points to the nearest one. The enemy ship is marked the same way. All markers are drawn over the
-  radar. Every marker's label (and its pips) sits on a dark, see-through backing, so it reads over the bright cockpit
-  dashboard too, and stays whole on screen when the marked thing is near an edge (above its brackets near the bottom).
-  In a bigger window the brackets, the arrows, the pips and the backing grow with the label's text (twice the size at
+  with your view pointing up. A line from each blip shows whether it is above or below you. The blips and lines grow
+  with the window, as the radar does (twice the size at 1440p, three times at 4K). When only three rocks are left,
+  each gets a marker on screen, or an arrow at the edge when it's behind you. Its copies beyond the arena's walls get
+  brackets too while they are on screen, fainter as they fade; the arrow shows only while no copy of it is on screen,
+  and points to the nearest one. The enemy ship is marked the same way. All markers are drawn over the radar. Every
+  marker's label (and its pips) sits on a dark, see-through backing, so it reads over the bright cockpit dashboard
+  too, and stays whole on screen when the marked thing is near an edge (above its brackets near the bottom). In a
+  bigger window the brackets, the arrows, the pips and the backing grow with the label's text (twice the size at
   1440p, three times at 4K), and so does the crosshair. A rock or an enemy shot that will hit you within 1.5 seconds
   if nothing changes course gets a red bracket, or a red arrow at the edge of the screen when it's out of view,
   labelled with the seconds left (a rock that is one of the last three then shows only this red marker); on the radar
@@ -132,7 +139,8 @@ The numbers in the rules above are defaults. Speeds, timings, wave sizes, the en
 hyperspace and the arena size can all be changed without rebuilding:
 
 1. Start the game once. It writes `tuning.example.properties` into your config directory, listing every value with its
-   default (Normal's, with Easy's and Hard's in brackets where they differ) and what it does:
+   default (Normal's, with Easy's and Hard's in brackets where they differ), what it does and its limits
+   (the smallest value, the largest if there is one, and whether it must be a whole number):
    - Linux: `~/.config/ai-slop-teroids`
    - macOS: `~/Library/Application Support/ai-slop-teroids`
    - Windows: `%APPDATA%\ai-slop-teroids`
@@ -153,9 +161,9 @@ You need JDK 25 and Maven. The game depends on the engine, `io.github.ad0bert:en
 **Build the engine yourself (no credentials needed).** This is what CI does:
 
 ```bash
-git clone --branch v0.14.0 https://github.com/ad0bert/EngineNamedScratch.git
+git clone --branch v0.15.0 https://github.com/ad0bert/EngineNamedScratch.git
 cd EngineNamedScratch
-mvn -q versions:set -DnewVersion=0.14.0 -DgenerateBackupPoms=false
+mvn -q versions:set -DnewVersion=0.15.0 -DgenerateBackupPoms=false
 mvn -q install -DskipTests -pl engine -am
 ```
 
@@ -171,8 +179,9 @@ mvn package -Pjpackage                   # also target/jpackage: the game with i
 ```
 
 `-Daislopteroids.autopilot=true` starts straight in a game that flies and shoots by itself, and `-Daislopteroids.showOptions=true`
-opens the options panel at start. `-Daislopteroids.view=COCKPIT`, `CLEAR` or `CHASE` starts the game in that view. All are
-handy for screenshots.
+opens the options panel at start. `-Daislopteroids.view=COCKPIT`, `CLEAR` or `CHASE` starts the game in that view, and
+`-Daislopteroids.startPitch=<degrees>` starts the first ship pitched that far nose up (180: upside down, 90: straight up;
+a bad value starts level). All are handy for screenshots.
 The engine's system properties (`engine.fullscreen`, `engine.vsync`, `engine.screenshot`, ...) work too. CI runs the
 title screen and an autopilot game under Xvfb and keeps the screenshots as an artifact; `HeadlessGameTest` runs the
 same screens on the engine without a window as part of `mvn test`.
