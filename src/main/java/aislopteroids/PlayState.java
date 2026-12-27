@@ -133,6 +133,9 @@ final class PlayState extends LevelState {
     this.hum = art.addLoop(engine.scene(), "engine hum", art.engineHum, 0f);
     this.danger = art.addLoop(engine.scene(), "danger", art.danger, 0f);
     this.wasCaptured = engine.isMouseCaptured();
+    // -Daislopteroids.startPitch=<degrees>: the first ship starts pitched, e.g. upside down (screenshots)
+    this.turn.startPitched(Turning.startPitch(System.getProperty(Turning.START_PITCH)));
+    this.aim.set(this.turn.orientation);
     afterStep(engine, 0f);
   }
 
