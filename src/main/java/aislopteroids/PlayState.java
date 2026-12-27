@@ -612,7 +612,7 @@ final class PlayState extends LevelState {
     final var shield = shieldLabel(ship.alive, ship.invulnerable, this.time - this.shieldDownAt);
     if (shield != null && (!shieldBlinks(ship.invulnerable) || (int) (this.time * 6) % 2 == 0)) {
       final float[] c = shieldColor(shield);
-      Hud.centered(ui, shield, width, height / 2f + 24f, 1.1f, c[0], c[1], c[2], 0.9f);
+      Hud.centered(ui, shield, width, Hud.belowCrosshair(height), 1.1f, c[0], c[1], c[2], 0.9f);
     }
     if (this.custom) {
       Hud.text(ui, "CUSTOM TUNING", 16f, 14f + Hud.lineHeight(ui, 1.6f) + Hud.lineHeight(ui, 1.1f) + 6f, 1f, 1f, 0.75f, 0.3f, 1f);

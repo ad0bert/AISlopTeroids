@@ -43,6 +43,7 @@ class HudTextTest {
 
   @Test
   void anArrowsLabelNeverCoversItsDotsWhateverTheDirection() {
+    Hud.screen(1280, 720);
     final float x = 640f;
     final float y = 400f;
     final float w = 85f; // about "SHOT 0.8 s"
@@ -67,6 +68,7 @@ class HudTextTest {
 
   @Test
   void labelsOfArrowsInNearbyDirectionsDoNotStack() {
+    Hud.screen(1280, 720);
     final List<float[]> taken = new ArrayList<>();
     for (int deg : new int[] { 0, 3, 6, 180, 90, 93 }) {
       final float dx = (float) Math.cos(Math.toRadians(deg));

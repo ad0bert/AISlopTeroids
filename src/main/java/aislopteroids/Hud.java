@@ -84,10 +84,26 @@ final class Hud {
     ui.drawRect(x, y, w, h, 0f, 0.01f, 0.03f, 0.65f * alpha);
   }
 
-  /** How far the backing of a marker label reaches beyond the label (and its pips) to the left and right, in pixels. */
-  static final float LABEL_PAD_X = 4f;
-  /** How far the backing of a marker label reaches above and below the label, in pixels. */
-  static final float LABEL_PAD_Y = 2f;
+  /**
+   * How far the backing of a marker label reaches beyond the label (and its pips) to the left and right, in pixels in a
+   * window {@link #BASE_HEIGHT} high: {@link #labelPadX} is this as drawn now.
+   */
+  private static final float LABEL_PAD_X = 4f;
+  /** How far the backing of a marker label reaches above and below the label, at zoom 1: {@link #labelPadY} now. */
+  private static final float LABEL_PAD_Y = 2f;
+
+  /** How far the backing of a marker label reaches to the left and right of it now: grows with the text. */
+  static float labelPadX() {
+    return LABEL_PAD_X * zoom;
+  }
+
+  /**
+   * How far the backing of a marker label reaches above and below it now: grows with the text, so it stays at least as
+   * big as the text's shadow offset ({@link #text}) at every zoom.
+   */
+  static float labelPadY() {
+    return LABEL_PAD_Y * zoom;
+  }
 
   /**
    * The dark backing of a marker label whose text ({@code labelWidth} wide, a line {@code h} high) starts at
@@ -95,17 +111,28 @@ final class Hud {
    * label reads over the bright cockpit dashboard too. Returns {left, top, width, height}.
    */
   static float[] labelBacking(float left, float top, float labelWidth, int pips, float h) {
-    return new float[] { left - LABEL_PAD_X, top - LABEL_PAD_Y, labelWidth + pipsWidth(pips) + 2f * LABEL_PAD_X,
-        h + 2f * LABEL_PAD_Y };
+    final float padX = labelPadX();
+    final float padY = labelPadY();
+    return new float[] { left - padX, top - padY, labelWidth + pipsWidth(pips) + 2f * padX, h + 2f * padY };
   }
 
+  /** The crosshair in the middle: four bars, growing with the window like the text. */
   static void crosshair(UiCanvas ui, int width, int height) {
     final float cx = width / 2f;
     final float cy = height / 2f;
-    ui.drawRect(cx - 10f, cy - 1f, 7f, 2f, 0.6f, 1f, 0.8f, 0.85f);
-    ui.drawRect(cx + 3f, cy - 1f, 7f, 2f, 0.6f, 1f, 0.8f, 0.85f);
-    ui.drawRect(cx - 1f, cy - 10f, 2f, 7f, 0.6f, 1f, 0.8f, 0.85f);
-    ui.drawRect(cx - 1f, cy + 3f, 2f, 7f, 0.6f, 1f, 0.8f, 0.85f);
+    final float inner = 3f * zoom; // from the middle to where a bar starts
+    final float length = 7f * zoom;
+    final float thick = 2f * zoom;
+    final float outer = inner + length;
+    ui.drawRect(cx - outer, cy - thick / 2f, length, thick, 0.6f, 1f, 0.8f, 0.85f);
+    ui.drawRect(cx + inner, cy - thick / 2f, length, thick, 0.6f, 1f, 0.8f, 0.85f);
+    ui.drawRect(cx - thick / 2f, cy - outer, thick, length, 0.6f, 1f, 0.8f, 0.85f);
+    ui.drawRect(cx - thick / 2f, cy + inner, thick, length, 0.6f, 1f, 0.8f, 0.85f);
+  }
+
+  /** Where the line under the crosshair (the shield's countdown) starts: always clear of the crosshair's lower bar. */
+  static float belowCrosshair(int height) {
+    return height / 2f + 24f * zoom;
   }
 
   /**
@@ -197,8 +224,8 @@ final class Hud {
     final float x = width / 2f + dx * ring;
     final float y = height / 2f + dy * ring;
     for (int i = 0; i < 4; i++) { // a short dotted arrow
-      final float t = i * 7f;
-      final float size = 8f - i * 1.5f;
+      final float t = i * 7f * zoom;
+      final float size = (8f - i * 1.5f) * zoom;
       ui.drawRect(x + dx * t - size / 2f, y + dy * t - size / 2f, size, size, r, g, b, 0.9f);
     }
     final float w = width(ui, label, 1f);
@@ -208,32 +235,62 @@ final class Hud {
     final float[] at = arrowLabel(x, y, dx, dy, size[2], size[3], ARROW_LABELS);
     ARROW_LABELS.add(at);
     backing(ui, at[0], at[1], at[2], at[3], 1f);
-    text(ui, label, at[0] + LABEL_PAD_X, at[1] + LABEL_PAD_Y, 1f, r, g, b, 1f);
-    pips(ui, at[0] + LABEL_PAD_X + w, at[1] + LABEL_PAD_Y, h, pips, r, g, b, 1f);
+    text(ui, label, at[0] + labelPadX(), at[1] + labelPadY(), 1f, r, g, b, 1f);
+    pips(ui, at[0] + labelPadX() + w, at[1] + labelPadY(), h, pips, r, g, b, 1f);
   }
 
-  /** The size of a pip (a small square after a label, e.g. one per hit an enemy still takes), in pixels. */
-  static final float PIP = 6f;
-  /** The space between pips, and between the label and the first pip, in pixels. */
-  static final float PIP_GAP = 4f;
+  /**
+   * The size of a pip (a small square after a label, e.g. one per hit an enemy still takes), in pixels in a window
+   * {@link #BASE_HEIGHT} high: {@link #pip} is this as drawn now.
+   */
+  private static final float PIP = 6f;
+  /** The space between pips, and between the label and the first pip, at zoom 1: {@link #pipGap} now. */
+  private static final float PIP_GAP = 4f;
+
+  /** The size of a pip now: grows with the label's text. */
+  static float pip() {
+    return PIP * zoom;
+  }
+
+  /** The space between pips (and before the first) now: grows with the label's text. */
+  static float pipGap() {
+    return PIP_GAP * zoom;
+  }
+
+  /** How far a pip's shadow lies below and to the right of it now: one pixel at zoom 1, growing with the pip. */
+  static float pipShadow() {
+    return Math.max(1f, Math.round(zoom));
+  }
 
   /** How much wider {@code n} pips make a label (0 for none). */
   static float pipsWidth(int n) {
-    return n <= 0 ? 0f : n * (PIP + PIP_GAP);
+    return n <= 0 ? 0f : n * (pip() + pipGap());
   }
 
   /** {@code n} pips after a label that ends at {@code x}, on the line at {@code y} of {@code h} pixels. */
   private static void pips(UiCanvas ui, float x, float y, float h, int n, float r, float g, float b, float alpha) {
-    final float top = y + (h - PIP) / 2f;
+    final float size = pip();
+    final float gap = pipGap();
+    final float shadow = pipShadow();
+    final float top = y + (h - size) / 2f;
     for (int i = 0; i < n; i++) {
-      final float left = x + PIP_GAP + i * (PIP + PIP_GAP);
-      ui.drawRect(left + 1f, top + 1f, PIP, PIP, 0f, 0f, 0f, 0.85f * alpha); // the shadow, as for text
-      ui.drawRect(left, top, PIP, PIP, r, g, b, alpha);
+      final float left = x + gap + i * (size + gap);
+      ui.drawRect(left + shadow, top + shadow, size, size, 0f, 0f, 0f, 0.85f * alpha); // the shadow, as for text
+      ui.drawRect(left, top, size, size, r, g, b, alpha);
     }
   }
 
-  /** How far the label of an edge arrow keeps from the arrow's first (biggest) dot, in pixels. */
-  static final float ARROW_GAP = 10f;
+  /**
+   * How far the label of an edge arrow keeps from the middle of the arrow's first (biggest) dot, in pixels at zoom 1:
+   * {@link #arrowGap} now.
+   */
+  private static final float ARROW_GAP = 10f;
+
+  /** How far the label of an edge arrow keeps from the middle of its first dot now: grows with the dots. */
+  static float arrowGap() {
+    return ARROW_GAP * zoom;
+  }
+
   /** How many times a label is moved further inwards when it would cover a label already drawn. */
   private static final int ARROW_LABEL_TRIES = 3;
 
@@ -248,7 +305,7 @@ final class Hud {
     final float depth = Math.abs(dx) * w + Math.abs(dy) * h;
     float[] first = null;
     for (int k = 0; k <= ARROW_LABEL_TRIES; k++) {
-      final float back = depth / 2f + ARROW_GAP + k * (depth + 2f);
+      final float back = depth / 2f + arrowGap() + k * (depth + 2f);
       final float[] at = { x - dx * back - w / 2f, y - dy * back - h / 2f, w, h };
       if (first == null) {
         first = at;
@@ -265,10 +322,15 @@ final class Hud {
   }
 
   /**
-   * How far below the brackets their label starts, in pixels: more than {@link #LABEL_PAD_Y}, so the label's backing
-   * does not cover them.
+   * How far below the brackets their label starts, in pixels at zoom 1: more than {@link #LABEL_PAD_Y}, so the label's
+   * backing does not cover them. {@link #labelGap} is this as drawn now.
    */
-  static final float LABEL_GAP = 4f;
+  private static final float LABEL_GAP = 4f;
+
+  /** How far below the brackets their label starts now: grows with the backing's padding, so it stays clear of them. */
+  static float labelGap() {
+    return LABEL_GAP * zoom;
+  }
 
   /**
    * Brackets around something and its label below on a dark backing, if it is on screen (returns whether it is). The
@@ -296,7 +358,7 @@ final class Hud {
     }
     final float x = (nx * 0.5f + 0.5f) * width;
     final float y = (0.5f - ny * 0.5f) * height;
-    final float s = Math.max(14f, Math.min(60f, 300f / local.length() * 4f));
+    final float s = bracketsHalfSize(local.length());
     corner(ui, x - s, y - s, 1, 1, r, g, b, alpha);
     corner(ui, x + s, y - s, -1, 1, r, g, b, alpha);
     corner(ui, x - s, y + s, 1, -1, r, g, b, alpha);
@@ -314,6 +376,14 @@ final class Hud {
   }
 
   /**
+   * Half the size of the brackets around something {@code distance} away, now: smaller the further away, between a
+   * minimum and a maximum. All of it grows with the window, as the thing in the brackets does.
+   */
+  static float bracketsHalfSize(float distance) {
+    return Math.max(14f, Math.min(60f, 1200f / distance)) * zoom;
+  }
+
+  /**
    * Where the label ({@code w} wide with {@code pips} pips, a line {@code h} high) of brackets of half size {@code s}
    * around {@code x, y} starts, on a screen {@code width} by {@code height} pixels: centred below the brackets, moved
    * sideways just enough that it and its backing stay on screen, and above the brackets when below would reach past the
@@ -323,18 +393,20 @@ final class Hud {
     final float full = w + pipsWidth(pips);
     float left = x - full / 2f;
     // sideways onto the screen, backing included (a label wider than the screen keeps its start visible)
-    left = Math.min(left, width - LABEL_PAD_X - full);
-    left = Math.max(left, LABEL_PAD_X);
-    float top = y + s + LABEL_GAP;
-    if (top + h + LABEL_PAD_Y > height) {
-      // above the brackets, which start at y - s: the backing ends LABEL_GAP - LABEL_PAD_Y above them
-      top = y - s - LABEL_GAP - h;
+    left = Math.min(left, width - labelPadX() - full);
+    left = Math.max(left, labelPadX());
+    float top = y + s + labelGap();
+    if (top + h + labelPadY() > height) {
+      // above the brackets, which start at y - s: the backing ends labelGap() - labelPadY() above them
+      top = y - s - labelGap() - h;
     }
     return new float[] { left, top };
   }
 
   private static void corner(UiCanvas ui, float x, float y, int sx, int sy, float r, float g, float b, float alpha) {
-    ui.drawRect(sx > 0 ? x : x - 10f, sy > 0 ? y : y - 2f, 10f, 2f, r, g, b, 0.9f * alpha);
-    ui.drawRect(sx > 0 ? x : x - 2f, sy > 0 ? y : y - 10f, 2f, 10f, r, g, b, 0.9f * alpha);
+    final float length = 10f * zoom;
+    final float thick = 2f * zoom;
+    ui.drawRect(sx > 0 ? x : x - length, sy > 0 ? y : y - thick, length, thick, r, g, b, 0.9f * alpha);
+    ui.drawRect(sx > 0 ? x : x - thick, sy > 0 ? y : y - length, thick, length, r, g, b, 0.9f * alpha);
   }
 }
