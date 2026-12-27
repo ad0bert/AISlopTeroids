@@ -326,7 +326,13 @@ final class PlayState extends LevelState {
           }
         }
       }
-      case GameEvent.ShipRespawned r -> this.messages.respawned();
+      case GameEvent.ShipRespawned r -> {
+        this.messages.respawned();
+        final var news = respawnNews(this.world.lives());
+        if (news != null) {
+          say(news, 2.5f);
+        }
+      }
       case GameEvent.ShieldDown d -> this.shieldDownAt = this.time;
       case GameEvent.GameOver g -> engine.states().push(new GameOverState(this.game, this, g.score(),
           this.world.wave(), this.difficulty, this.custom, this.lostTo));
@@ -541,6 +547,16 @@ final class PlayState extends LevelState {
     return "SHIELD DOWN".equals(label) ? new float[] {1f, 0.75f, 0.3f} : new float[] {0.6f, 1f, 0.8f};
   }
 
+  /** The news when a new ship appears with {@code lives} ships left (this one counted): "LAST SHIP", else null. */
+  static String respawnNews(int lives) {
+    return lives == 1 ? "LAST SHIP" : null;
+  }
+
+  /** The colour of the {@code SHIPS} readout: warning amber while the ship flown is the last one, else soft green. */
+  static float[] livesColor(int lives) {
+    return lives == 1 ? new float[] {1f, 0.75f, 0.3f} : new float[] {0.6f, 1f, 0.8f};
+  }
+
   private void say(String text, float seconds) {
     this.messages.say(text, seconds, this.time);
   }
@@ -586,7 +602,9 @@ final class PlayState extends LevelState {
     }
     final int ships = Math.max(0, this.world.lives());
     final var lives = "SHIPS " + (ships > 6 ? "▲ x" + ships : "▲ ".repeat(ships).trim());
-    Hud.text(ui, lives, width - Hud.width(ui, lives, 1.6f) - 16f, 14f, 1.6f, 0.6f, 1f, 0.8f, 1f);
+    final float[] livesColor = livesColor(ships);
+    Hud.text(ui, lives, width - Hud.width(ui, lives, 1.6f) - 16f, 14f, 1.6f, livesColor[0], livesColor[1], livesColor[2],
+        1f);
     final var shield = shieldLabel(ship.alive, ship.invulnerable, this.time - this.shieldDownAt);
     if (shield != null && (!shieldBlinks(ship.invulnerable) || (int) (this.time * 6) % 2 == 0)) {
       final float[] c = shieldColor(shield);
