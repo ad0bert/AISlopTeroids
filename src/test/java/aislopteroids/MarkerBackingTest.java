@@ -133,6 +133,76 @@ class MarkerBackingTest {
     }
   }
 
+  @Test
+  void bracketsLabelStaysWholeOnScreenNearTheEdges() {
+    final float fov = 70f;
+    final float edgeX = 0.949f;
+    final float edgeY = 0.899f;
+    // far left, far right, bottom, and the bottom corners, of the range where brackets are drawn
+    final float[][] spots = { { -edgeX, 0f }, { edgeX, 0f }, { 0f, -edgeY }, { -edgeX, -edgeY }, { edgeX, -edgeY },
+        { -edgeX, edgeY }, { edgeX, edgeY } };
+    for (int[] screen : new int[][] { { 1280, 800 }, { 640, 400 } }) {
+      final int width = screen[0];
+      final int height = screen[1];
+      for (int pips : new int[] { 3, 0 }) {
+        for (float distance : new float[] { 15f, 60f, 400f }) { // the biggest, a middling and the smallest brackets
+          for (float[] spot : spots) {
+            Hud.screen(width, height);
+            final var ui = new Recording();
+            final var to = at(spot[0], spot[1], distance, width, height, fov);
+            final String what = width + "x" + height + " " + pips + " pips at " + spot[0] + ", " + spot[1] + ", "
+                + distance + " m";
+            assertTrue(Hud.brackets(ui, width, height, to, new Quaternionf(), fov, "ENEMY 135 m", pips, RED[0], RED[1],
+                RED[2], 1f), what);
+            final float[] box = ui.backing();
+            assertInside(new float[] { 0f, 0f, width, height }, box, "the backing (" + what + ")");
+            for (float[] text : ui.texts) {
+              assertInside(box, text, "the label (" + what + ")");
+            }
+            final var coloured = ui.coloured();
+            final var pipRects = coloured.stream().filter(r -> r[2] == Hud.PIP && r[3] == Hud.PIP).toList();
+            assertEquals(pips, pipRects.size());
+            for (float[] pip : pipRects) {
+              assertInside(box, new float[] { pip[0], pip[1], pip[2] + 1f, pip[3] + 1f }, "a pip (" + what + ")");
+            }
+            final var corners = coloured.stream().filter(r -> !pipRects.contains(r)).toList();
+            assertEquals(8, corners.size());
+            for (float[] corner : corners) {
+              assertFalse(overlap(box, corner), "the backing covers a bracket (" + what + ")");
+            }
+            final float[] target = Hud.project(to, width, height, fov);
+            assertFalse(overlap(box, new float[] { target[0] - 1f, target[1] - 1f, 2f, 2f }),
+                "the backing covers the target (" + what + ")");
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  void bracketsLabelAwayFromTheEdgesIsCentredBelowTheBrackets() {
+    for (int pips : new int[] { 3, 0 }) {
+      final float w = 88f;
+      final float h = 16f;
+      final float[] at = Hud.bracketsLabel(640f, 300f, 40f, w, pips, h, 1280, 800);
+      assertEquals(640f - (w + Hud.pipsWidth(pips)) / 2f, at[0], 1e-4f, "centred");
+      assertEquals(300f + 40f + Hud.LABEL_GAP, at[1], 1e-4f, "below the brackets");
+    }
+    // only as far sideways as needed: the backing just touches the edge
+    final float[] left = Hud.bracketsLabel(10f, 300f, 40f, 88f, 3, 16f, 1280, 800);
+    assertEquals(0f, Hud.labelBacking(left[0], left[1], 88f, 3, 16f)[0], 1e-4f);
+    final float[] right = Hud.bracketsLabel(1270f, 300f, 40f, 88f, 3, 16f, 1280, 800);
+    final float[] box = Hud.labelBacking(right[0], right[1], 88f, 3, 16f);
+    assertEquals(1280f, box[0] + box[2], 1e-4f);
+  }
+
+  /** The way to something seen at {@code nx, ny} (-1 to 1, as the brackets measure it), {@code distance} ahead. */
+  private static Vector3f at(float nx, float ny, float distance, int width, int height, float fov) {
+    final float tanHalf = (float) Math.tan(Math.toRadians(fov) / 2);
+    final float aspect = (float) width / height;
+    return new Vector3f(nx * tanHalf * aspect * distance, ny * tanHalf * distance, -distance);
+  }
+
   private static void assertInside(float[] box, float[] r, String what) {
     assertTrue(r[0] >= box[0] && r[1] >= box[1] && r[0] + r[2] <= box[0] + box[2] && r[1] + r[3] <= box[1] + box[3],
         what + " is on the backing");
