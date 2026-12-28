@@ -316,7 +316,7 @@ final class Hud {
 
   /**
    * Where the brackets around something {@code toTarget} away are, seen with the camera's rotation {@code view}:
-   * {x, y, half size}, or null if it is not on screen (or too close to its edge).
+   * {x, y, distance}, or null if it is not on screen (or too close to its edge).
    */
   static float[] bracketsAt(int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees) {
     final var local = inView(toTarget, view);
@@ -330,14 +330,14 @@ final class Hud {
     if (Math.abs(nx) >= 0.95f || Math.abs(ny) >= 0.9f) {
       return null;
     }
-    return new float[] { (nx * 0.5f + 0.5f) * width, (0.5f - ny * 0.5f) * height, bracketsHalfSize(local.length()) };
+    return new float[] { (nx * 0.5f + 0.5f) * width, (0.5f - ny * 0.5f) * height, local.length() };
   }
 
   /** The brackets {@code at} a place from {@link #bracketsAt}, drawn {@code alpha} as strongly. */
   static void brackets(UiCanvas ui, float[] at, float r, float g, float b, float alpha) {
     final float x = at[0];
     final float y = at[1];
-    final float s = at[2];
+    final float s = bracketsHalfSize(at[2]);
     corner(ui, x - s, y - s, 1, 1, r, g, b, alpha);
     corner(ui, x + s, y - s, -1, 1, r, g, b, alpha);
     corner(ui, x - s, y + s, 1, -1, r, g, b, alpha);

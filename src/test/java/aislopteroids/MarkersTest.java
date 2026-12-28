@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -379,6 +380,113 @@ class MarkersTest {
         }
       }
     }
+  }
+
+  /** How often each label changes its place while two targets move steadily (x, y at the start, and per second). */
+  private int[] changes(Tag a, float[] moveA, float distanceA, Tag b, float[] moveB, float distanceB) {
+    this.markers = new Markers();
+    final int[] last = { -1, -1 };
+    final int[] changes = new int[2];
+    for (int step = 0; step < 120; step++) {
+      this.time = step / 60f;
+      final float ax = moveA[0] + moveA[2] * this.time;
+      final float ay = moveA[1] + moveA[3] * this.time;
+      final float bx = moveB[0] + moveB[2] * this.time;
+      final float by = moveB[1] + moveB[3] * this.time;
+      add(a, ax, ay, distanceA);
+      add(b, bx, by, distanceB);
+      final var drawn = draw();
+      assertFalse(anyOverlap(drawn));
+      final int[] now = { place(drawn.box(a.text()), ax, ay, distanceA),
+          place(drawn.box(b.text()), bx, by, distanceB) };
+      for (int i = 0; i < 2; i++) {
+        assertTrue(onScreen(drawn.labels.get(i).box()));
+        changes[i] += last[i] >= 0 && now[i] != last[i] ? 1 : 0;
+        last[i] = now[i];
+      }
+    }
+    return changes;
+  }
+
+  @Test
+  void labelsDoNotJumpBackAndForthWhereBelowNoLongerFits() {
+    final float[][][] passes = { { { 70f, 220f, -50f, -10f }, { 100f, 200f, 50f, 60f } },
+        { { -50f, 160f, 40f, 80f }, { 80f, 220f, 0f, 50f } }, { { -20f, 300f, 0f, -30f }, { -10f, 180f, 40f, 70f } } };
+    for (int[] size : SCREENS) {
+      screen(size);
+      for (float[][] pass : passes) {
+        final int[] changes = changes(ENEMY, pass[0], 40f, ROCK, pass[1], 60f);
+        assertTrue(changes[0] <= 2 && changes[1] <= 2, Arrays.toString(changes) + " in " + Arrays.deepToString(pass));
+      }
+    }
+  }
+
+  @Test
+  void labelsDoNotFlickerAnywhereOnTheScreen() {
+    final Tag[] tags = { THREAT, ENEMY, ROCK, LATER, FADED };
+    for (int[] size : SCREENS) {
+      screen(size);
+      final var random = new Random(8);
+      for (int passes = 0; passes < 5000;) {
+        final float x = random.nextFloat(-600f, 600f);
+        final float y = random.nextFloat(-320f, 320f);
+        final float[][] moves = new float[2][];
+        for (int i = 0; i < 2; i++) { // both come close to x, y, each at its own time
+          final float vx = random.nextFloat(-120f, 120f);
+          final float vy = random.nextFloat(-120f, 120f);
+          final float when = random.nextFloat(0f, 2f);
+          moves[i] = new float[] { x + random.nextFloat(-50f, 50f) - vx * when,
+              y + random.nextFloat(-40f, 40f) - vy * when, vx, vy };
+        }
+        if (!staysOnScreen(moves[0]) || !staysOnScreen(moves[1])) {
+          continue;
+        }
+        final int first = random.nextInt(4);
+        final float a = random.nextFloat(15f, 150f);
+        final float b = random.nextFloat(15f, 150f);
+        final int[] changes = changes(tags[first], moves[0], a, tags[first + 1], moves[1], b);
+        assertTrue(changes[0] <= 2 && changes[1] <= 2, () -> Arrays.toString(changes) + " in "
+            + Arrays.deepToString(moves) + ", " + a + " and " + b + " m away, " + tags[first]);
+        passes++;
+      }
+    }
+  }
+
+  private static boolean staysOnScreen(float[] move) {
+    return Math.max(Math.abs(move[0]), Math.abs(move[0] + 2f * move[2])) < 600f
+        && Math.max(Math.abs(move[1]), Math.abs(move[1] + 2f * move[3])) < 322f;
+  }
+
+  @Test
+  void aMarkerLeftAloneGoesBackToItsUsualPlaceAtOnce() {
+    for (int[] size : SCREENS) {
+      for (int gone = 1; gone < 120; gone++) {
+        screen(size);
+        for (int step = 0; step <= gone; step++) {
+          this.time = step / 60f;
+          if (step < gone) {
+            add(ENEMY, 10f + 60f * this.time, 260f + 10f * this.time, 40f);
+          }
+          final float x = -20f + 60f * this.time;
+          final float y = 320f - 30f * this.time;
+          add(ROCK, x, y, 60f);
+          final float[] box = draw().box(ROCK.text());
+          if (step == gone) {
+            final boolean fits = onScreen(places(x, y, 60f, box[2], box[3])[0]);
+            assertEquals(fits ? 0 : 1, place(box, x, y, 60f), "the enemy vanished at step " + gone);
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  void theMoreUrgentGivesWayOnlySoThatTheOtherNeedNotMoveAThirdTime() {
+    screen(SCREENS[0]);
+    // the rock's label would have to move three times, but for the enemy's giving way once
+    final int[] changes = changes(ENEMY, new float[] { 258f, 225f, -31f, -68f }, 70f, ROCK,
+        new float[] { 167f, 127f, 53f, 96f }, 63f);
+    assertArrayEquals(new int[] { 1, 1 }, changes);
   }
 
   /** Two targets, each going its way ({@code from}, {@code to} in degrees), pass each other within 2 seconds. */
