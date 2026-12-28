@@ -48,7 +48,7 @@ class MarkerFadeTest {
     final int width = height * 16 / 9;
     Hud.screen(width, height);
     final var ui = new Recording();
-    assertTrue(Hud.brackets(ui, width, height, new Vector3f(0f, 0f, -230f), new Quaternionf(), 70f, "ENEMY 230 m",
+    assertTrue(OneMarker.brackets(ui, width, height, new Vector3f(0f, 0f, -230f), new Quaternionf(), 70f, "ENEMY 230 m",
         pips, 1f, 0.3f, 0.25f, alpha));
     return ui.calls;
   }

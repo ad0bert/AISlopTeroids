@@ -151,6 +151,41 @@ class MarkersOverRadarTest {
     }
   }
 
+  @Test
+  void aMarkersLabelKeepsClearOfTheMessagesInTheMiddle() throws ReflectiveOperationException {
+    final var messages = (HudMessages) field(PlayState.class, "messages").get(this.play);
+    final var direction = new Vector3f(0f, 0.36f, -1f).normalize(); // its label goes where the message is
+    this.world.addAsteroid(Asteroid.Size.BIG, at(direction, 100f), new Vector3f());
+    messages.clearNews();
+    final var alone = label(draw(), "ROCK 100 m");
+    messages.say("ENEMY SHIP LEAVING", 100f, 0f);
+    var ops = draw();
+    final var message = label(ops, "ENEMY SHIP LEAVING");
+    assertTrue(overlap(alone, message), "the usual place is taken");
+    assertFalse(overlap(label(ops, "ROCK 100 m"), message), "clear of the message");
+
+    // the same with the shield's line under the crosshair
+    this.world.clearAsteroids();
+    messages.clearNews();
+    this.world.addAsteroid(Asteroid.Size.BIG, at(AHEAD, 100f), new Vector3f());
+    final var usual = label(draw(), "ROCK 100 m");
+    this.world.ship().invulnerable = 3f;
+    ops = draw();
+    final var shield = label(ops, "SHIELD 3");
+    assertTrue(overlap(usual, shield), "the usual place is taken");
+    assertFalse(overlap(label(ops, "ROCK 100 m"), shield), "clear of the shield's line");
+  }
+
+  private List<Op> draw() {
+    final var ui = new Recording();
+    this.play.draw(this.engine, ui, WIDTH, HEIGHT);
+    return ui.ops;
+  }
+
+  private static boolean overlap(Op a, Op b) {
+    return a.x() < b.x() + b.w() && b.x() < a.x() + a.w() && a.y() < b.y() + b.h() && b.y() < a.y() + a.h();
+  }
+
   private void assertThreat(Vector3f direction, String name) throws ReflectiveOperationException {
     final List<Threat> threats = this.world.threats(this.world.tuning().shipWarningTime);
     assertEquals(1, threats.size(), "about to hit");
