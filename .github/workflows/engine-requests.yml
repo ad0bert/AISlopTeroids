@@ -17,15 +17,17 @@ on:
   workflow_dispatch:
 permissions:
   issues: write
-concurrency:
-  group: engine-requests
-  cancel-in-progress: false
 env:
   ENGINE: ad0bert/EngineNamedScratch
   GAME: ${{ github.repository }}
 jobs:
   forward:
     if: github.event_name == 'issues' && github.event.label.name == 'engine-request'
+    # One group per issue and label: GitHub keeps only one waiting run per group and cancels the older ones, so runs
+    # for other issues or labels must never share this one. Setting the same label again still waits its turn.
+    concurrency:
+      group: engine-requests-forward-${{ github.event.issue.number }}-${{ github.event.label.name }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - name: Copy the request to the engine
@@ -62,6 +64,10 @@ jobs:
 
   sync:
     if: github.event_name != 'issues'
+    # One sync at a time, in a group of its own so that it never replaces a waiting forward job.
+    concurrency:
+      group: engine-requests-sync
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - name: Copy engine comments and closings back
