@@ -79,7 +79,7 @@ The numbers below are for Normal.
   them down to 40. The countdown pauses while your next ship is on its way, and goes on once the ship is back; if it
   has already run out and the arena is no longer crowded, the HUD shows `NEXT WAVE WITH YOUR SHIP` and the wave comes
   as the ship is back; a wave that starts then because you cleared the rocks keeps clear of the middle, where the
-  next ship appears.
+  next ship appears. The rocks of a new wave never appear on a course to hit you within 3 seconds.
 - **Enemy ship:** it appears every 20–35 seconds, a little sooner with every wave (down to 40% of that), darts
   around, and fires at you twice a second. Its shots are slower than yours but accurate, so keep moving. Each hit is
   worth 100 points, and the third hit destroys it for 1000. It leaves after 25 seconds: "ENEMY SHIP LEAVING" shows

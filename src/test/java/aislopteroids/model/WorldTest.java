@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Random;
 
 import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
@@ -633,6 +634,148 @@ class WorldTest {
               && Math.abs(a.position.z) <= arena, "inside the arena: " + a.position);
         }
       }
+    }
+  }
+
+  /**
+   * When the rock first touches the ship within {@code seconds} if both keep their velocity, no shield; -1 if it does
+   * not. Worked out apart from World: every copy up to {@code copies} arenas away, in double precision.
+   */
+  private static double hitWithin(World w, Asteroid a, double seconds, int copies) {
+    final var s = w.ship();
+    final double span = 2.0 * w.arena();
+    final double reach = World.SHIP_RADIUS + a.radius();
+    final double vx = (double) a.velocity.x - s.velocity.x;
+    final double vy = (double) a.velocity.y - s.velocity.y;
+    final double vz = (double) a.velocity.z - s.velocity.z;
+    final double v2 = vx * vx + vy * vy + vz * vz;
+    double first = -1.0;
+    for (int i = -copies; i <= copies; i++) {
+      for (int j = -copies; j <= copies; j++) {
+        for (int k = -copies; k <= copies; k++) {
+          final double x = (double) a.position.x - s.position.x + i * span;
+          final double y = (double) a.position.y - s.position.y + j * span;
+          final double z = (double) a.position.z - s.position.z + k * span;
+          final double b = x * vx + y * vy + z * vz;
+          final double c = x * x + y * y + z * z - reach * reach;
+          final double disc = b * b - v2 * c;
+          final double t = c <= 0.0 ? 0.0 : b < 0.0 && disc >= 0.0 ? (-b - Math.sqrt(disc)) / v2 : -1.0;
+          if (t >= 0.0 && t <= seconds && (first < 0.0 || t < first)) {
+            first = t;
+          }
+        }
+      }
+    }
+    return first;
+  }
+
+  /** Starts the next wave at once around a ship with this position and velocity, without a shield or other rocks. */
+  private static void nextWave(World w, Vector3f position, Vector3f velocity) {
+    final int wave = w.wave();
+    w.clearAsteroids();
+    w.ship().invulnerable = 0f;
+    w.ship().position.set(position);
+    w.ship().velocity.set(velocity);
+    w.step(DT, Controls.NONE);
+    w.drainEvents();
+    assertEquals(wave + 1, w.wave());
+    assertTrue(w.ship().alive);
+  }
+
+  /** The tuning of a difficulty, with the next wave coming at once after clearing and no enemy ships. */
+  private static Tuning wavesOnly(Difficulty d) {
+    final var t = Tuning.of(d);
+    t.waveDelay = 0f;
+    t.enemyMinDelay = 1000f;
+    t.enemyMaxDelay = 1000f;
+    return t;
+  }
+
+  private static Vector3f direction(Random r) {
+    return new Vector3f((float) r.nextGaussian(), (float) r.nextGaussian(), (float) r.nextGaussian()).normalize();
+  }
+
+  @Test
+  void noRockOfANewWaveIsOnCourseToHitTheShipWithinThreeSeconds() {
+    int waves = 0;
+    for (Difficulty d : Difficulty.values()) {
+      final var t = wavesOnly(d);
+      for (float speed : new float[] {0f, 12f, 25f}) {
+        for (long seed = 1L; seed <= 100L; seed++) {
+          final var r = new Random(seed);
+          final var w = World.newGame(seed, t);
+          for (int wave = 2; wave <= 15; wave++) {
+            // anywhere in the arena, so also next to its walls
+            nextWave(w, new Vector3f(r.nextFloat(), r.nextFloat(), r.nextFloat()).mul(2f).sub(1f, 1f, 1f).mul(t.arena),
+                direction(r).mul(speed));
+            waves++;
+            assertEquals(t.firstWaveRocks + wave - 1, w.asteroids().size());
+            final float faster = t.rockSpeedPerWave * (wave - 1);
+            for (Asteroid a : w.asteroids()) {
+              final var what = d + ", ship at " + speed + " m/s, seed " + seed + ", wave " + wave;
+              assertEquals(-1.0, hitWithin(w, a, 3.0, 1), what);
+              assertTrue(dist(a.position, w.ship().position) >= t.safeDistance, what);
+              final float v = a.velocity.length();
+              assertTrue(v >= t.rockMinSpeed + faster - 1e-3f && v <= t.rockMaxSpeed + faster + 1e-3f, what);
+            }
+          }
+        }
+      }
+    }
+    assertEquals(12_600, waves);
+  }
+
+  @Test
+  void newRocksKeepOffTheShipsCourseInASmallArenaWithFastRocksToo() {
+    // they cross the arena several times in 3 seconds; there is still a clear course
+    final var t = wavesOnly(Difficulty.NORMAL);
+    t.arena = 30f;
+    t.rockMinSpeed = 60f;
+    t.rockMaxSpeed = 80f;
+    for (long seed = 1L; seed <= 20L; seed++) {
+      final var r = new Random(seed);
+      final var w = World.newGame(seed, t);
+      final var same = World.newGame(seed, t);
+      for (int wave = 2; wave <= 6; wave++) {
+        final var velocity = direction(r).mul(25f);
+        nextWave(w, new Vector3f(), velocity);
+        nextWave(same, new Vector3f(), velocity);
+        for (int i = 0; i < w.asteroids().size(); i++) {
+          final var a = w.asteroids().get(i);
+          assertEquals(-1.0, hitWithin(w, a, 3.0, 7), "seed " + seed + ", wave " + wave);
+          assertEquals(a.position, same.asteroids().get(i).position, "the same seed, the same rocks");
+          assertEquals(a.velocity, same.asteroids().get(i).velocity, "the same seed, the same rocks");
+        }
+      }
+    }
+  }
+
+  @Test
+  void aWaveWithNoClearCourseStillStartsAtOnceWithAllItsRocksAtTheSafeDistance() {
+    // rocks that hang still, and a ship so fast that it sweeps nearly all of a small arena in 3 seconds; the second safe
+    // distance is more than the arena has
+    for (float safe : new float[] {30f, 40f}) {
+      final var t = wavesOnly(Difficulty.NORMAL);
+      t.arena = 20f;
+      t.safeDistance = safe;
+      t.firstWaveRocks = 40;
+      t.rockMinSpeed = 0f;
+      t.rockMaxSpeed = 0f;
+      t.rockSpeedPerWave = 0f;
+      t.shipMaxSpeed = 1000f;
+      final var w = assertTimeoutPreemptively(Duration.ofSeconds(5), () -> {
+        final var world = World.newGame(7L, t);
+        nextWave(world, new Vector3f(), new Vector3f(400f, 500f, 600f));
+        return world;
+      });
+      assertEquals(41, w.asteroids().size(), "all its rocks");
+      int onCourse = 0;
+      for (Asteroid a : w.asteroids()) {
+        // 40 m is out of reach: then as far as it gets, close to the corners at 34.6 m
+        assertTrue(w.distance(a.position, w.ship().position) >= 30f, "far from the ship: " + a.position);
+        onCourse += hitWithin(w, a, 3.0, 47) >= 0.0 ? 1 : 0;
+      }
+      assertTrue(onCourse > 0, "really no way round it");
     }
   }
 

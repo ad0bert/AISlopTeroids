@@ -30,6 +30,8 @@ import org.joml.Vector3f;
  * arena is crowded: then it waits at 0 until the rocks left count {@code waves.crowdLimit} or less (a big rock 2, a
  * small one 1). The timer is held while the next ship is on its way; a wave that starts then (after clearing) keeps
  * clear of the middle.</li>
+ * <li>No rock of a new wave appears on course to touch a flying ship within 3 seconds, unless custom tuning
+ * leaves no such place and course.</li>
  * </ul>
  *
  * The numbers (speeds, timings, counts, scores) come from a {@link Tuning}. {@link #step} advances everything by a
@@ -48,6 +50,14 @@ public final class World {
   static final int SPAWN_TRIES = 1000;
   /** Of those, how many must also keep a new rock clear of the other rocks. */
   static final int OVERLAP_TRIES = 50;
+  /** A new rock is not on course to touch the ship within this many seconds, if a place or a course allows it. */
+  static final float CLEAR_COURSE = 3f;
+  /** Places a new rock tries for a clear course before it takes the one that hits last (cramped custom tuning). */
+  static final int COURSE_PLACES = 20;
+  /** Random directions it tries at each of them. */
+  static final int COURSE_DIRECTIONS = 10;
+  /** How many stretches of a rock's way {@link #timeToHit} looks at; only absurdly fast custom rocks need more. */
+  static final int COURSE_STRETCHES = 100;
   /** A scout notices player shots this close (and heading its way). */
   static final float DODGE_RANGE = 18f;
   /** A hyperspace jump comes out at least this far from the surface of every rock and enemy ship, if it can. */
@@ -588,9 +598,25 @@ public final class World {
 
   private void spawnBig() {
     final var a = new Asteroid(Asteroid.Size.BIG);
-    // Random tries until a spot keeps every rule. The tries are bounded: with cramped custom tuning there may be no
-    // such spot (the two distance rules together can need more room than the arena has). Then the rock goes where
-    // the rules were missed by the least (the try with the largest smallest slack), so the wave always starts.
+    final boolean roomy = placeBig(a);
+    final float speed = between(this.t.rockMinSpeed, this.t.rockMaxSpeed)
+        + this.t.rockSpeedPerWave * Math.max(0, this.wave - 1);
+    randomDirection(a.velocity).mul(speed);
+    if (this.ship != null && this.ship.alive) {
+      clearCourse(a, speed, roomy);
+    }
+    decorate(a);
+    this.asteroids.add(a);
+  }
+
+  /**
+   * Puts a new rock at a random spot that keeps every distance rule. The tries are bounded: with cramped custom tuning
+   * there may be no such spot (the two distance rules together can need more room than the arena has). Then the rock
+   * goes where the rules were missed by the least (the try with the largest smallest slack), so the wave always starts.
+   *
+   * @return whether the distance rules are kept
+   */
+  private boolean placeBig(Asteroid a) {
     final var best = new Vector3f();
     float bestSlack = Float.NEGATIVE_INFINITY;
     for (int tries = 0; tries < SPAWN_TRIES; tries++) {
@@ -599,9 +625,7 @@ public final class World {
       if (slack >= 0f
           // clear of the other rocks too, if there is room: else they bounce apart at once
           && (tries >= OVERLAP_TRIES || asteroidAt(a.position, a.radius()) == null)) {
-        bestSlack = Float.POSITIVE_INFINITY;
-        best.set(a.position);
-        break;
+        return true;
       }
       if (slack > bestSlack) {
         bestSlack = slack;
@@ -609,10 +633,66 @@ public final class World {
       }
     }
     a.position.set(best);
-    randomDirection(a.velocity).mul(between(this.t.rockMinSpeed, this.t.rockMaxSpeed)
-        + this.t.rockSpeedPerWave * Math.max(0, this.wave - 1));
-    decorate(a);
-    this.asteroids.add(a);
+    return bestSlack >= 0f;
+  }
+
+  /**
+   * Turns a new rock that is on course to touch the ship within {@link #CLEAR_COURSE} another way, at the same speed,
+   * and moves it if no way at its place helps. The distance rules count for more: it only moves to where they are kept,
+   * and stays where it is if they cannot be ({@code roomy} false). If nothing helps (cramped custom tuning), it gets
+   * the try that hits the ship last.
+   */
+  private void clearCourse(Asteroid a, float speed, boolean roomy) {
+    float latest = timeToHit(a);
+    if (latest > CLEAR_COURSE) {
+      return;
+    }
+    final var bestPosition = new Vector3f(a.position);
+    final var bestVelocity = new Vector3f(a.velocity);
+    for (int places = 0; places < COURSE_PLACES; places++) {
+      if (places > 0 && (!roomy || !placeBig(a))) {
+        a.position.set(bestPosition);
+      }
+      for (int tries = 0; tries < COURSE_DIRECTIONS; tries++) {
+        randomDirection(a.velocity).mul(speed);
+        final float hit = timeToHit(a);
+        if (hit > CLEAR_COURSE) {
+          return;
+        }
+        if (hit > latest) {
+          latest = hit;
+          bestPosition.set(a.position);
+          bestVelocity.set(a.velocity);
+        }
+      }
+    }
+    a.position.set(bestPosition);
+    a.velocity.set(bestVelocity);
+  }
+
+  /**
+   * When a rock first touches the ship if both keep their velocity, its copies beyond the arena's walls included and the
+   * ship's shield left out; infinite if not within {@link #CLEAR_COURSE}. Unlike {@link #threats} it follows the rock
+   * any number of times across the arena, for custom tuning with a small arena or fast rocks.
+   */
+  private float timeToHit(Asteroid a) {
+    final var closing = new Vector3f(a.velocity).sub(this.ship.velocity);
+    final float reach = SHIP_RADIUS + a.radius();
+    // on a stretch of the way this long, only the copy nearest to the ship halfway along it can touch the ship
+    final float stretch = Math.min(CLEAR_COURSE, 2f * (arena() - reach) / closing.length());
+    final float span = 2f * arena();
+    final var p = new Vector3f();
+    for (int i = 0; i < COURSE_STRETCHES && i * stretch < CLEAR_COURSE; i++) {
+      final float from = i * stretch;
+      p.set(a.position).sub(this.ship.position).fma(from + 0.5f * stretch, closing);
+      p.sub(span * Math.round(p.x / span), span * Math.round(p.y / span), span * Math.round(p.z / span));
+      p.fma(-0.5f * stretch, closing);
+      final float t = contactTime(p, closing, reach, Math.min(stretch, CLEAR_COURSE - from));
+      if (t >= 0f) {
+        return from + t;
+      }
+    }
+    return Float.POSITIVE_INFINITY;
   }
 
   /**
