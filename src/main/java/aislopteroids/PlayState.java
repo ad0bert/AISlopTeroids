@@ -95,8 +95,11 @@ final class PlayState extends LevelState {
   private final ThreatWarning warning = new ThreatWarning();
   /** How many warning beeps were played. */
   private int beeps;
-  /** The colour of the warning markers. */
-  private static final float[] THREAT_RED = Radar.THREAT;
+  /** The markers around the ship, whose labels make room for each other. */
+  private final Markers markers = new Markers();
+  private static final float[] ENEMY_RED = { 1f, 0.3f, 0.25f };
+  private static final float[] SCOUT_AMBER = { 1f, 0.7f, 0.15f };
+  private static final float[] ROCK_GREY = { 0.85f, 0.85f, 0.9f };
 
   private final Vector3f forward = new Vector3f();
   private final Vector3f thrust = new Vector3f();
@@ -402,10 +405,11 @@ final class PlayState extends LevelState {
       final var toRock = new Vector3f();
       for (var rock : rocks) {
         if (isThreat(threats, rock)) {
-          continue; // its red threat marker below says more; two labels on top of each other cannot be read
+          continue; // its red threat marker below says more
         }
         this.world.delta(eye, rock.position, toRock);
-        mark(ui, width, height, toRock, eye, 2f * rock.radius(), view, fov, "ROCK", 0, 0.85f, 0.85f, 0.9f);
+        mark(ui, width, height, toRock, eye, 2f * rock.radius(), view, fov, Markers.Kind.ROCK, rock, "ROCK", 0,
+            ROCK_GREY);
       }
     }
     final var boss = this.world.boss();
@@ -413,21 +417,21 @@ final class PlayState extends LevelState {
       final var toBoss = this.world.delta(eye, boss.position, new Vector3f());
       final boolean scout = boss.kind == Boss.Kind.SCOUT;
       final var name = scout ? "SCOUT" : "ENEMY";
-      final float r = 1f;
-      final float g = scout ? 0.7f : 0.3f;
-      final float b = scout ? 0.15f : 0.25f;
       final int pips = hitsShown(boss.health, boss.startHealth);
-      mark(ui, width, height, toBoss, eye, boss.kind.radius * 1.5f, view, fov, name, pips, r, g, b);
+      mark(ui, width, height, toBoss, eye, boss.kind.radius * 1.5f, view, fov, Markers.Kind.ENEMY, boss, name, pips,
+          scout ? SCOUT_AMBER : ENEMY_RED);
     }
     // what is about to hit: a red bracket on screen, else a red arrow at the edge pointing its way
     for (var threat : threats) {
       final var to = new Vector3f(shipAt).add(threat.offset()).sub(eye);
       final var label = String.format(Locale.ROOT, "%s %.1f s", threat.isShot() ? "SHOT" : "ROCK", threat.seconds());
-      final float[] c = THREAT_RED;
-      if (!Hud.brackets(ui, width, height, to, view, fov, label, c[0], c[1], c[2], 1f)) {
-        Hud.arrow(ui, width, height, to, view, label, c[0], c[1], c[2]);
+      final var tag = new Markers.Tag(threat.source(), Markers.Kind.THREAT, threat.seconds(), label, 0, Radar.THREAT,
+          1f);
+      if (!this.markers.brackets(ui, width, height, to, view, fov, tag)) {
+        this.markers.arrow(ui, width, height, to, view, tag);
       }
     }
+    this.markers.draw(ui, this.time);
   }
 
   private static boolean isThreat(List<Threat> threats, Object source) {
@@ -445,7 +449,7 @@ final class PlayState extends LevelState {
    * at the edge of the screen pointing to the nearest one. {@code pips}: how many pips follow the label (0 for none).
    */
   private void mark(UiCanvas ui, int width, int height, Vector3f toNearest, Vector3f eye, float reach,
-      Quaternionf view, float fov, String name, int pips, float r, float g, float b) {
+      Quaternionf view, float fov, Markers.Kind kind, Object source, String name, int pips, float[] color) {
     final float arena = this.world.arena();
     final int n = WorldView.images(new Vector3f(eye).add(toNearest), eye, arena, reach, this.copies);
     final float start = WorldView.fadeStart(arena);
@@ -457,12 +461,14 @@ final class PlayState extends LevelState {
       final float d = to.length();
       final float t = Math.max(0f, Math.min(1f, (d - start) / (end - start)));
       final float alpha = 1f - t * t * (3f - 2f * t); // as the copy itself fades (shaders/far.frag)
-      if (alpha > 0.05f && Hud.brackets(ui, width, height, to, view, fov, label(name, d), pips, r, g, b, alpha)) {
+      if (alpha > 0.05f && this.markers.brackets(ui, width, height, to, view, fov,
+          new Markers.Tag(source, kind, 0f, label(name, d), pips, color, alpha))) {
         seen = true;
       }
     }
     if (!seen) {
-      Hud.arrow(ui, width, height, toNearest, view, label(name, toNearest.length()), pips, r, g, b);
+      this.markers.arrow(ui, width, height, toNearest, view,
+          new Markers.Tag(source, kind, 0f, label(name, toNearest.length()), pips, color, 1f));
     }
   }
 
@@ -619,16 +625,33 @@ final class PlayState extends LevelState {
     }
     shipReadouts(ui, height, ship, this.game.options().view, this.world.tuning().batteryShots, this.time);
 
-    if (ship.alive) {
-      shipHud(ui, width, height, ship.position, this.camera.transform().position());
-    }
     // the cause of a lost ship stays until the next one; news goes on its own line below it
     final var idle = this.world.waitingForSpace() ? "WAITING FOR A CLEAR SPACE" : null;
-    float y = height * 0.28f;
-    for (var line : this.messages.lines(this.time, ship.alive, idle)) {
+    final var lines = this.messages.lines(this.time, ship.alive, idle);
+    final float messagesY = height * 0.28f;
+    if (ship.alive) {
+      // the markers' labels keep clear of what is said in the middle (of the shield's line while it blinks, too)
+      if (shield != null) {
+        keepClear(ui, shield, width, Hud.belowCrosshair(height), 1.1f);
+      }
+      float y = messagesY;
+      for (var line : lines) {
+        keepClear(ui, line.text(), width, y, 2.2f);
+        y += Hud.lineHeight(ui, 2.2f) + 4f;
+      }
+      shipHud(ui, width, height, ship.position, this.camera.transform().position());
+    }
+    float y = messagesY;
+    for (var line : lines) {
       Hud.centered(ui, line.text(), width, y, 2.2f, 1f, 0.9f, 0.5f, line.alpha());
       y += Hud.lineHeight(ui, 2.2f) + 4f;
     }
+  }
+
+  /** Keeps the markers' labels clear of a line of text centred at {@code y}. */
+  private void keepClear(UiCanvas ui, String text, int width, float y, float scale) {
+    final float w = Hud.width(ui, text, scale);
+    this.markers.keepClear((width - w) / 2f, y, w, Hud.lineHeight(ui, scale));
   }
 
   /**

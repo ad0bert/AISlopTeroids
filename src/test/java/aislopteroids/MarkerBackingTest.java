@@ -124,7 +124,7 @@ class MarkerBackingTest {
     // low on the screen, where the cockpit's dashboard is
     final var to = new Vector3f(0f, -3f, -10f);
     final float alpha = 0.6f; // a copy beyond the walls, fading
-    assertTrue(Hud.brackets(ui, width, height, to, new Quaternionf(), 70f, "ENEMY 135 m", pips, RED[0], RED[1],
+    assertTrue(OneMarker.brackets(ui, width, height, to, new Quaternionf(), 70f, "ENEMY 135 m", pips, RED[0], RED[1],
         RED[2], alpha));
     final float[] box = ui.backing();
     assertEquals(0.65f * alpha, box[7], 1e-4f, "see-through, and fading with the marker");
@@ -163,7 +163,7 @@ class MarkerBackingTest {
           final float a = (float) Math.toRadians(deg);
           // behind the camera, so the arrow points its way at the edge
           final var to = new Vector3f((float) Math.cos(a), (float) Math.sin(a), 5f);
-          Hud.arrow(ui, width, height, to, new Quaternionf(), "ENEMY 135 m", pips, 1f, 0.7f, 0.15f);
+          OneMarker.arrow(ui, width, height, to, new Quaternionf(), "ENEMY 135 m", pips, 1f, 0.7f, 0.15f);
           final float[] box = ui.backing();
           assertEquals(0.65f, box[7], 1e-4f);
           assertEquals(2, ui.texts.size(), "the label and its shadow");
@@ -194,8 +194,8 @@ class MarkerBackingTest {
       for (float[] size : sizes) {
         Hud.screen(width, height);
         final var ui = new Recording();
-        assertTrue(Hud.brackets(ui, width, height, new Vector3f(0f, 0f, -size[0]), new Quaternionf(), 70f, "ROCK",
-            RED[0], RED[1], RED[2], 1f));
+        assertTrue(OneMarker.brackets(ui, width, height, new Vector3f(0f, 0f, -size[0]), new Quaternionf(), 70f, "ROCK",
+            0, RED[0], RED[1], RED[2], 1f));
         final float s = size[1];
         final float[][] atZoomOne = { // two strokes per corner, 10 by 2, from the corner inwards
             { -s, -s, 10f, 2f }, { -s, -s, 2f, 10f }, { s - 10f, -s, 10f, 2f }, { s - 2f, -s, 2f, 10f },
@@ -216,7 +216,8 @@ class MarkerBackingTest {
       final float z = screen[2];
       Hud.screen(width, height);
       final var ui = new Recording();
-      Hud.arrow(ui, width, height, new Vector3f(1f, 0f, 0f), new Quaternionf(), "ROCK", RED[0], RED[1], RED[2]);
+      OneMarker.arrow(ui, width, height, new Vector3f(1f, 0f, 0f), new Quaternionf(), "ROCK", 0, RED[0], RED[1],
+          RED[2]);
       final float[][] atZoomOne = { // from the first dot's middle to the right: 8 to 3.5 px, 7 px apart
           { -4f, -4f, 8f, 8f }, { 7f - 3.25f, -3.25f, 6.5f, 6.5f }, { 14f - 2.5f, -2.5f, 5f, 5f },
           { 21f - 1.75f, -1.75f, 3.5f, 3.5f } };
@@ -266,8 +267,8 @@ class MarkerBackingTest {
     for (int i = 0; i < SCREENS.length; i++) {
       Hud.screen(SCREENS[i][0], SCREENS[i][1]);
       final var ui = new Recording();
-      Hud.brackets(ui, SCREENS[i][0], SCREENS[i][1], new Vector3f(0f, 0f, -10f), new Quaternionf(), 70f, "ENEMY 135 m",
-          3, RED[0], RED[1], RED[2], 1f);
+      OneMarker.brackets(ui, SCREENS[i][0], SCREENS[i][1], new Vector3f(0f, 0f, -10f), new Quaternionf(), 70f,
+          "ENEMY 135 m", 3, RED[0], RED[1], RED[2], 1f);
       final float pip = pipsIn(ui.coloured()).getFirst()[2];
       ratio[i] = pip / ui.texts.getFirst()[3];
     }
@@ -316,8 +317,8 @@ class MarkerBackingTest {
             final var to = at(spot[0], spot[1], distance, width, height, fov);
             final String what = width + "x" + height + " " + pips + " pips at " + spot[0] + ", " + spot[1] + ", "
                 + distance + " m";
-            assertTrue(Hud.brackets(ui, width, height, to, new Quaternionf(), fov, "ENEMY 135 m", pips, RED[0], RED[1],
-                RED[2], 1f), what);
+            assertTrue(OneMarker.brackets(ui, width, height, to, new Quaternionf(), fov, "ENEMY 135 m", pips, RED[0],
+                RED[1], RED[2], 1f), what);
             final float[] box = ui.backing();
             assertInside(new float[] { 0f, 0f, width, height }, box, "the backing (" + what + ")");
             for (float[] text : ui.texts) {

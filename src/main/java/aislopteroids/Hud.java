@@ -1,6 +1,5 @@
 package aislopteroids;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,7 +11,8 @@ import engine.render.UiCanvas;
 import engine.render.UiFont;
 
 /**
- * Drawing helpers for the 2D overlay: shadowed text, the crosshair, markers, and score tables.
+ * Drawing helpers for the 2D overlay: shadowed text, the crosshair, the parts of markers (put together by
+ * {@link Markers}), and score tables.
  *
  * <p>
  * Text sizes are given as a scale of {@link #BASE_SIZE} pixels in a window {@link #BASE_HEIGHT} pixels high, and grow
@@ -26,8 +26,6 @@ final class Hud {
   private static final Map<Integer, UiFont> FONTS = new HashMap<>();
   /** How much bigger than at {@link #BASE_HEIGHT} the overlay is drawn: set with {@link #screen} every frame. */
   private static float zoom = 1f;
-  /** The labels of the edge arrows drawn on this screen so far (left, top, width, height), so they do not stack. */
-  private static final List<float[]> ARROW_LABELS = new ArrayList<>();
 
   private Hud() {
   }
@@ -35,7 +33,6 @@ final class Hud {
   /** Call at the start of drawing a screen: text and panels grow with the window's height (never shrink). */
   static void screen(int width, int height) {
     zoom = zoomFor(height);
-    ARROW_LABELS.clear();
   }
 
   static float zoomFor(int height) {
@@ -196,20 +193,12 @@ final class Hud {
   }
 
   /**
-   * An arrow at the edge of the screen in the direction of something off screen (or behind), with its label on a dark
-   * backing.
-   * {@code toTarget} is the way from the camera to it, {@code view} the camera's rotation.
+   * Where the arrow at the edge of the screen to something off screen (or behind) is: on a ring around the middle.
+   * {@code toTarget} is the way from the camera to it, {@code view} the camera's rotation. Returns {x, y, dx, dy}: the
+   * middle of its first dot, and the unit direction it points in.
    */
-  static void arrow(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, String label, float r,
-      float g, float b) {
-    arrow(ui, width, height, toTarget, view, label, 0, r, g, b);
-  }
-
-  /** An edge arrow as above, with {@code pips} pips after its label (none for 0). */
-  static void arrow(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, String label, int pips,
-      float r, float g, float b) {
+  static float[] arrowAt(int width, int height, Vector3f toTarget, Quaternionf view) {
     final var local = inView(toTarget, view);
-    // off screen (or behind): an arrow on a ring around the middle, pointing its way
     float dx = local.x;
     float dy = -local.y;
     final float len = (float) Math.sqrt(dx * dx + dy * dy);
@@ -221,22 +210,29 @@ final class Hud {
       dy /= len;
     }
     final float ring = Math.min(width, height) * 0.4f;
-    final float x = width / 2f + dx * ring;
-    final float y = height / 2f + dy * ring;
-    for (int i = 0; i < 4; i++) { // a short dotted arrow
+    return new float[] { width / 2f + dx * ring, height / 2f + dy * ring, dx, dy };
+  }
+
+  /** The short dotted arrow {@code at} a place from {@link #arrowAt}. */
+  static void arrow(UiCanvas ui, float[] at, float r, float g, float b) {
+    for (int i = 0; i < 4; i++) {
       final float t = i * 7f * zoom;
       final float size = (8f - i * 1.5f) * zoom;
-      ui.drawRect(x + dx * t - size / 2f, y + dy * t - size / 2f, size, size, r, g, b, 0.9f);
+      ui.drawRect(at[0] + at[2] * t - size / 2f, at[1] + at[3] * t - size / 2f, size, size, r, g, b, 0.9f);
     }
-    final float w = width(ui, label, 1f);
-    final float h = lineHeight(ui, 1f);
-    final float[] size = labelBacking(0f, 0f, w, pips, h);
-    // the label is placed with its backing, so the backing too stays clear of the dots and of other labels
-    final float[] at = arrowLabel(x, y, dx, dy, size[2], size[3], ARROW_LABELS);
-    ARROW_LABELS.add(at);
-    backing(ui, at[0], at[1], at[2], at[3], 1f);
-    text(ui, label, at[0] + labelPadX(), at[1] + labelPadY(), 1f, r, g, b, 1f);
-    pips(ui, at[0] + labelPadX() + w, at[1] + labelPadY(), h, pips, r, g, b, 1f);
+  }
+
+  /**
+   * A marker's label with its pips on its dark backing, which fills {@code box} (from {@link #labelBacking}).
+   * {@code backing}: how strongly the backing is drawn, 1 for see-through as usual.
+   */
+  static void label(UiCanvas ui, float[] box, String label, int pips, float r, float g, float b, float alpha,
+      float backing) {
+    final float left = box[0] + labelPadX();
+    final float top = box[1] + labelPadY();
+    backing(ui, box[0], box[1], box[2], box[3], alpha * backing);
+    text(ui, label, left, top, 1f, r, g, b, alpha);
+    pips(ui, left + width(ui, label, 1f), top, lineHeight(ui, 1f), pips, r, g, b, alpha);
   }
 
   /**
@@ -291,34 +287,20 @@ final class Hud {
     return ARROW_GAP * zoom;
   }
 
-  /** How many times a label is moved further inwards when it would cover a label already drawn. */
-  private static final int ARROW_LABEL_TRIES = 3;
+  /** The space between labels of edge arrows that make room for each other, in pixels at zoom 1. */
+  private static final float ARROW_STACK_GAP = 2f;
 
   /**
-   * Where the label ({@code w} by {@code h} pixels) of an edge arrow at {@code x, y} pointing along the unit direction
-   * {@code dx, dy} goes: inwards from the arrow, so that the whole label stays on the inner side of it and never covers
-   * the dots, whatever the direction. If that place would cover one of the labels {@code taken}, the label moves further
-   * inwards, a whole label's depth at a time (a few times at most). Returns {left, top, width, height}.
+   * Where the label ({@code w} by {@code h} pixels, backing included) of an edge arrow at {@code x, y} pointing along
+   * the unit direction {@code dx, dy} goes: inwards from the arrow, so that the whole label stays on the inner side of
+   * it and never covers the dots, whatever the direction. {@code k}: how many labels' depths further inwards than usual (0
+   * for its usual place), with a small space between them. Returns {left, top, width, height}.
    */
-  static float[] arrowLabel(float x, float y, float dx, float dy, float w, float h, List<float[]> taken) {
+  static float[] arrowLabel(float x, float y, float dx, float dy, float w, float h, int k) {
     // the label's extent along the arrow's direction: half of it plus the gap keeps it clear of the dots
     final float depth = Math.abs(dx) * w + Math.abs(dy) * h;
-    float[] first = null;
-    for (int k = 0; k <= ARROW_LABEL_TRIES; k++) {
-      final float back = depth / 2f + arrowGap() + k * (depth + 2f);
-      final float[] at = { x - dx * back - w / 2f, y - dy * back - h / 2f, w, h };
-      if (first == null) {
-        first = at;
-      }
-      if (taken.stream().noneMatch(o -> overlap(o, at))) {
-        return at;
-      }
-    }
-    return first;
-  }
-
-  private static boolean overlap(float[] a, float[] b) {
-    return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+    final float back = depth / 2f + arrowGap() + k * (depth + ARROW_STACK_GAP * zoom);
+    return new float[] { x - dx * back - w / 2f, y - dy * back - h / 2f, w, h };
   }
 
   /**
@@ -333,46 +315,33 @@ final class Hud {
   }
 
   /**
-   * Brackets around something and its label below on a dark backing, if it is on screen (returns whether it is). The
-   * label stays whole on screen near the edges (see {@link #bracketsLabel}).
-   * {@code alpha}: how strongly they are drawn (a copy beyond the arena's walls that fades with the distance).
+   * Where the brackets around something {@code toTarget} away are, seen with the camera's rotation {@code view}:
+   * {x, y, distance}, or null if it is not on screen (or too close to its edge).
    */
-  static boolean brackets(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees,
-      String label, float r, float g, float b, float alpha) {
-    return brackets(ui, width, height, toTarget, view, fovDegrees, label, 0, r, g, b, alpha);
-  }
-
-  /** Brackets as above, with {@code pips} pips after the label (none for 0). */
-  static boolean brackets(UiCanvas ui, int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees,
-      String label, int pips, float r, float g, float b, float alpha) {
+  static float[] bracketsAt(int width, int height, Vector3f toTarget, Quaternionf view, float fovDegrees) {
     final var local = inView(toTarget, view);
     if (local.z >= 0f) {
-      return false;
+      return null;
     }
     final float tanHalf = (float) Math.tan(Math.toRadians(fovDegrees) / 2);
     final float aspect = (float) width / height;
     final float nx = local.x / -local.z / (tanHalf * aspect);
     final float ny = local.y / -local.z / tanHalf;
     if (Math.abs(nx) >= 0.95f || Math.abs(ny) >= 0.9f) {
-      return false;
+      return null;
     }
-    final float x = (nx * 0.5f + 0.5f) * width;
-    final float y = (0.5f - ny * 0.5f) * height;
-    final float s = bracketsHalfSize(local.length());
+    return new float[] { (nx * 0.5f + 0.5f) * width, (0.5f - ny * 0.5f) * height, local.length() };
+  }
+
+  /** The brackets {@code at} a place from {@link #bracketsAt}, drawn {@code alpha} as strongly. */
+  static void brackets(UiCanvas ui, float[] at, float r, float g, float b, float alpha) {
+    final float x = at[0];
+    final float y = at[1];
+    final float s = bracketsHalfSize(at[2]);
     corner(ui, x - s, y - s, 1, 1, r, g, b, alpha);
     corner(ui, x + s, y - s, -1, 1, r, g, b, alpha);
     corner(ui, x - s, y + s, 1, -1, r, g, b, alpha);
     corner(ui, x + s, y + s, -1, -1, r, g, b, alpha);
-    final float w = width(ui, label, 1f);
-    final float h = lineHeight(ui, 1f);
-    final float[] at = bracketsLabel(x, y, s, w, pips, h, width, height);
-    final float left = at[0];
-    final float top = at[1];
-    final float[] box = labelBacking(left, top, w, pips, h);
-    backing(ui, box[0], box[1], box[2], box[3], alpha); // below (or above) the brackets, which end at y - s and y + s
-    text(ui, label, left, top, 1f, r, g, b, alpha);
-    pips(ui, left + w, top, h, pips, r, g, b, alpha);
-    return true;
   }
 
   /**
@@ -384,8 +353,8 @@ final class Hud {
   }
 
   /**
-   * Where the label ({@code w} wide with {@code pips} pips, a line {@code h} high) of brackets of half size {@code s}
-   * around {@code x, y} starts, on a screen {@code width} by {@code height} pixels: centred below the brackets, moved
+   * The usual place of the label ({@code w} wide with {@code pips} pips, a line {@code h} high) of brackets of half
+   * size {@code s} around {@code x, y}, on a screen {@code width} by {@code height} pixels: centred below the brackets, moved
    * sideways just enough that it and its backing stay on screen, and above the brackets when below would reach past the
    * bottom edge. Returns {left, top} of the text.
    */

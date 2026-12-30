@@ -5,9 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayList;
-import java.util.List;
-
 import org.junit.jupiter.api.Test;
 
 import aislopteroids.model.Boss;
@@ -51,7 +48,7 @@ class HudTextTest {
     for (int deg = 0; deg < 360; deg += 5) {
       final float dx = (float) Math.cos(Math.toRadians(deg));
       final float dy = (float) Math.sin(Math.toRadians(deg));
-      final float[] at = Hud.arrowLabel(x, y, dx, dy, w, h, List.of());
+      final float[] at = Hud.arrowLabel(x, y, dx, dy, w, h, 0);
       // the dots run from the ring point outwards up to 21 px, the first one 8 px wide
       for (float t = 0f; t <= 21f; t += 1f) {
         final float px = x + dx * t;
@@ -67,18 +64,16 @@ class HudTextTest {
   }
 
   @Test
-  void labelsOfArrowsInNearbyDirectionsDoNotStack() {
-    Hud.screen(1280, 720);
-    final List<float[]> taken = new ArrayList<>();
-    for (int deg : new int[] { 0, 3, 6, 180, 90, 93 }) {
-      final float dx = (float) Math.cos(Math.toRadians(deg));
-      final float dy = (float) Math.sin(Math.toRadians(deg));
-      final float[] at = Hud.arrowLabel(640f + dx * 320f, 400f + dy * 320f, dx, dy, 85f, 19f, taken);
-      for (float[] other : taken) {
-        assertFalse(overlap(at, other), "label at " + deg + " deg covers another one");
+  void theSpaceBetweenStackedArrowLabelsGrowsWithTheWindow() {
+    for (int[] screen : new int[][] { { 720, 2 }, { 1440, 4 } }) {
+      Hud.screen(screen[0] * 16 / 9, screen[0]);
+      for (int k = 0; k < 3; k++) {
+        final float[] outer = Hud.arrowLabel(640f, 600f, 0f, 1f, 85f, 19f, k);
+        final float[] inner = Hud.arrowLabel(640f, 600f, 0f, 1f, 85f, 19f, k + 1);
+        assertEquals(screen[1], outer[1] - (inner[1] + inner[3]), 1e-3f, "at " + screen[0] + " px");
       }
-      taken.add(at);
     }
+    Hud.screen(1280, 720);
   }
 
   private static boolean overlap(float[] a, float[] b) {
