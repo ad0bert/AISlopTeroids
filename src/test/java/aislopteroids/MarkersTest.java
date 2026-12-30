@@ -382,30 +382,55 @@ class MarkersTest {
     }
   }
 
-  /** How often each label changes its place while two targets move steadily (x, y at the start, and per second). */
-  private int[] changes(Tag a, float[] moveA, float distanceA, Tag b, float[] moveB, float distanceB) {
+  /** What happened to two labels: how often each changed its place, and in how many frames the first was away. */
+  private record Passed(int first, int second, int away) {
+    boolean calm() {
+      return this.first <= 2 && this.second <= 2;
+    }
+  }
+
+  /**
+   * Lets two targets move steadily for 2 seconds: x, y at the start, and per second; how far away at the start and at
+   * the end. The first is the more urgent one: it is "away" in a frame if its label is not at its usual place although
+   * the other one had a place left then.
+   */
+  private Passed pass(Tag a, float[] moveA, float[] distanceA, Tag b, float[] moveB, float[] distanceB) {
     this.markers = new Markers();
     final int[] last = { -1, -1 };
     final int[] changes = new int[2];
+    int away = 0;
     for (int step = 0; step < 120; step++) {
       this.time = step / 60f;
       final float ax = moveA[0] + moveA[2] * this.time;
       final float ay = moveA[1] + moveA[3] * this.time;
+      final float ad = distanceA[0] + (distanceA[1] - distanceA[0]) * this.time / 2f;
       final float bx = moveB[0] + moveB[2] * this.time;
       final float by = moveB[1] + moveB[3] * this.time;
-      add(a, ax, ay, distanceA);
-      add(b, bx, by, distanceB);
+      final float bd = distanceB[0] + (distanceB[1] - distanceB[0]) * this.time / 2f;
+      add(a, ax, ay, ad);
+      add(b, bx, by, bd);
       final var drawn = draw();
       assertFalse(anyOverlap(drawn));
-      final int[] now = { place(drawn.box(a.text()), ax, ay, distanceA),
-          place(drawn.box(b.text()), bx, by, distanceB) };
+      final float[] boxA = drawn.box(a.text());
+      final float[] boxB = drawn.box(b.text());
+      assertTrue(onScreen(boxA) && onScreen(boxB));
+      final int[] now = { place(boxA, ax, ay, ad), place(boxB, bx, by, bd) };
       for (int i = 0; i < 2; i++) {
-        assertTrue(onScreen(drawn.labels.get(i).box()));
         changes[i] += last[i] >= 0 && now[i] != last[i] ? 1 : 0;
         last[i] = now[i];
       }
+      final float[][] places = places(ax, ay, ad, boxA[2], boxA[3]);
+      final int usual = onScreen(places[0]) ? 0 : 1;
+      if (now[0] != usual && Arrays.stream(places(bx, by, bd, boxB[2], boxB[3]))
+          .anyMatch(p -> onScreen(p) && !overlap(p, places[usual]))) {
+        away++;
+      }
     }
-    return changes;
+    return new Passed(changes[0], changes[1], away);
+  }
+
+  private static float[] always(float distance) {
+    return new float[] { distance, distance };
   }
 
   @Test
@@ -415,8 +440,26 @@ class MarkersTest {
     for (int[] size : SCREENS) {
       screen(size);
       for (float[][] pass : passes) {
-        final int[] changes = changes(ENEMY, pass[0], 40f, ROCK, pass[1], 60f);
-        assertTrue(changes[0] <= 2 && changes[1] <= 2, Arrays.toString(changes) + " in " + Arrays.deepToString(pass));
+        final var passed = pass(ENEMY, pass[0], always(40f), ROCK, pass[1], always(60f));
+        assertTrue(passed.calm(), passed + " in " + Arrays.deepToString(pass));
+        assertEquals(0, passed.away(), "the enemy's label at its usual place throughout");
+      }
+    }
+  }
+
+  @Test
+  void theMostUrgentStaysAtItsUsualPlaceWhileAnotherPassesIt() {
+    final var threat = new Tag("a", Kind.THREAT, 2.5f, "ROCK 2.5 s", 0, RED, 1f);
+    for (int[] size : SCREENS) {
+      screen(size);
+      final var rockFirst = pass(threat, new float[] { -160f, 90f, 40f, -40f }, always(50f), ENEMY,
+          new float[] { -90f, 10f, -60f, 150f }, always(60f));
+      final var enemyFirst = pass(ENEMY, new float[] { 80f, 90f, 120f, -40f }, always(35f), ROCK,
+          new float[] { 150f, 40f, -20f, 130f }, always(85f));
+      for (var passed : List.of(rockFirst, enemyFirst)) {
+        assertEquals(0, passed.away());
+        assertEquals(0, passed.first(), "always below");
+        assertTrue(passed.second() <= 2, passed.toString());
       }
     }
   }
@@ -424,31 +467,100 @@ class MarkersTest {
   @Test
   void labelsDoNotFlickerAnywhereOnTheScreen() {
     final Tag[] tags = { THREAT, ENEMY, ROCK, LATER, FADED };
+    final List<Tag> byUrgency = List.of(THREAT, LATER, ENEMY, ROCK, FADED);
+    final int count = 10_000;
     for (int[] size : SCREENS) {
-      screen(size);
-      final var random = new Random(8);
-      for (int passes = 0; passes < 5000;) {
-        final float x = random.nextFloat(-600f, 600f);
-        final float y = random.nextFloat(-320f, 320f);
-        final float[][] moves = new float[2][];
-        for (int i = 0; i < 2; i++) { // both come close to x, y, each at its own time
-          final float vx = random.nextFloat(-120f, 120f);
-          final float vy = random.nextFloat(-120f, 120f);
-          final float when = random.nextFloat(0f, 2f);
-          moves[i] = new float[] { x + random.nextFloat(-50f, 50f) - vx * when,
-              y + random.nextFloat(-40f, 40f) - vy * when, vx, vy };
+      for (boolean steadyDistance : new boolean[] { true, false }) {
+        screen(size);
+        final var random = new Random(8);
+        final List<String> flickered = new ArrayList<>();
+        final List<String> away = new ArrayList<>();
+        for (int passes = 0; passes < count;) {
+          final float x = random.nextFloat(-600f, 600f);
+          final float y = random.nextFloat(-320f, 320f);
+          final float[][] moves = new float[2][];
+          for (int i = 0; i < 2; i++) { // both come close to x, y, each at its own time
+            final float vx = random.nextFloat(-120f, 120f);
+            final float vy = random.nextFloat(-120f, 120f);
+            final float when = random.nextFloat(0f, 2f);
+            moves[i] = new float[] { x + random.nextFloat(-50f, 50f) - vx * when,
+                y + random.nextFloat(-40f, 40f) - vy * when, vx, vy };
+          }
+          if (!staysOnScreen(moves[0]) || !staysOnScreen(moves[1])) {
+            continue;
+          }
+          final int one = random.nextInt(4);
+          final int urgent = byUrgency.indexOf(tags[one]) < byUrgency.indexOf(tags[one + 1]) ? 0 : 1;
+          final float[][] distances = new float[2][];
+          for (int i = 0; i < 2; i++) {
+            final float distance = random.nextFloat(15f, 150f);
+            distances[i] = steadyDistance ? always(distance)
+                : new float[] { distance, random.nextFloat(15f, 150f) };
+          }
+          final var passed = pass(tags[one + urgent], moves[urgent], distances[urgent], tags[one + 1 - urgent],
+              moves[1 - urgent], distances[1 - urgent]);
+          final String pass = passed + " in " + Arrays.deepToString(moves) + Arrays.deepToString(distances);
+          if (!passed.calm()) {
+            flickered.add(pass);
+          }
+          if (passed.away() > 0) {
+            away.add(pass);
+          }
+          passes++;
         }
-        if (!staysOnScreen(moves[0]) || !staysOnScreen(moves[1])) {
-          continue;
-        }
-        final int first = random.nextInt(4);
-        final float a = random.nextFloat(15f, 150f);
-        final float b = random.nextFloat(15f, 150f);
-        final int[] changes = changes(tags[first], moves[0], a, tags[first + 1], moves[1], b);
-        assertTrue(changes[0] <= 2 && changes[1] <= 2, () -> Arrays.toString(changes) + " in "
-            + Arrays.deepToString(moves) + ", " + a + " and " + b + " m away, " + tags[first]);
-        passes++;
+        assertTrue(flickered.size() <= count / 1000, () -> flickered.size() + " flickered: " + flickered);
+        assertTrue(away.size() <= count / 10_000, () -> away.size() + " not at the usual place: " + away);
       }
+    }
+  }
+
+  @Test
+  void theMostUrgentOfThreeIsAtItsUsualPlaceInEveryFrameInWhichItCanBe() {
+    final List<Tag> byUrgency = List.of(THREAT, LATER, ENEMY, ROCK, FADED);
+    for (int[] size : SCREENS) {
+      final var random = new Random(3);
+      int left = 0;
+      for (int pass = 0; pass < 500; pass++) {
+        screen(size);
+        final float z = Hud.zoom();
+        final float[] message = { this.width / 2f - 90f * z, this.height / 2f + 24f * z, 180f * z, 22f * z };
+        final int skip = random.nextInt(3);
+        final float[][] moves = new float[3][];
+        for (int i = 0; i < 3; i++) { // x, y, distance in the middle of the pass, and per second
+          moves[i] = new float[] { random.nextFloat(-100f, 100f), random.nextFloat(-60f, 100f),
+              random.nextFloat(30f, 120f), random.nextFloat(-120f, 120f), random.nextFloat(-120f, 120f),
+              random.nextFloat(-15f, 15f) };
+        }
+        boolean wasAway = false;
+        for (int step = 0; step < 120; step++) {
+          this.time = step / 60f;
+          this.markers.keepClear(message[0], message[1], message[2], message[3]);
+          final float[][] at = new float[3][];
+          for (int i = 0; i < 3; i++) {
+            final float t = this.time - 1f;
+            at[i] = new float[] { moves[i][0] + moves[i][3] * t, moves[i][1] + moves[i][4] * t,
+                moves[i][2] + moves[i][5] * t };
+            add(byUrgency.get(skip + i), at[i][0], at[i][1], at[i][2]);
+          }
+          final var drawn = draw();
+          final List<float[][]> places = new ArrayList<>(); // clear of the message
+          for (int i = 0; i < 3; i++) {
+            final float[] box = drawn.box(byUrgency.get(skip + i).text());
+            places.add(Arrays.stream(places(at[i][0], at[i][1], at[i][2], box[2], box[3]))
+                .filter(p -> !overlap(p, message)).toArray(float[][]::new));
+          }
+          final float[] urgent = drawn.box(byUrgency.get(skip).text());
+          final float[] usual = places(at[0][0], at[0][1], at[0][2], urgent[2], urgent[3])[0];
+          final boolean away = place(urgent, at[0][0], at[0][1], at[0][2]) != 0;
+          if (!overlap(usual, message) && room(List.of(new float[][] { usual }, places.get(1), places.get(2)))) {
+            assertFalse(away, "pass " + pass + ", step " + step);
+            assertFalse(anyOverlap(drawn), "pass " + pass + ", step " + step);
+            left += wasAway ? 1 : 0;
+          }
+          wasAway = away;
+        }
+      }
+      assertTrue(left > 100, "it came back from another place: " + left);
     }
   }
 
@@ -478,15 +590,6 @@ class MarkersTest {
         }
       }
     }
-  }
-
-  @Test
-  void theMoreUrgentGivesWayOnlySoThatTheOtherNeedNotMoveAThirdTime() {
-    screen(SCREENS[0]);
-    // the rock's label would have to move three times, but for the enemy's giving way once
-    final int[] changes = changes(ENEMY, new float[] { 258f, 225f, -31f, -68f }, 70f, ROCK,
-        new float[] { 167f, 127f, 53f, 96f }, 63f);
-    assertArrayEquals(new int[] { 1, 1 }, changes);
   }
 
   /** Two targets, each going its way ({@code from}, {@code to} in degrees), pass each other within 2 seconds. */

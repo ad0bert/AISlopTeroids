@@ -20,11 +20,13 @@ import engine.render.UiCanvas;
  * same, below the more urgent labels.
  *
  * <p>
- * So that labels do not flicker, one that is not the most urgent stays where it is as long as it can. It goes back to
- * its usual place once nothing is near that any more, or it has been free for {@link #HOLD} seconds, and only if it can
- * stay there for a while as everything moves now; when it has to move, it prefers a place where it can stay
- * ({@link #lasts}). Where it would still move a third time within {@link #HOLD} seconds, more urgent labels give way to
- * it instead. A marker that is alone always has its label at its usual place.
+ * The most urgent label of all is at its usual place whenever it can be, also while everything moves: it leaves only for
+ * what labels keep clear of, or if another label had no place without overlaps otherwise, and is back at once.
+ *
+ * <p>
+ * So that the other labels do not flicker, they stay where they are as long as they can. One goes back to its usual
+ * place once nothing is near that any more, or it has been free for {@link #HOLD} seconds, and only if it can stay there
+ * for a while as everything moves now; when it has to move, it prefers a place where it can stay ({@link #lasts}).
  */
 final class Markers {
   /** What is marked, the most urgent first. */
@@ -63,7 +65,10 @@ final class Markers {
   static final float HOLD = 2f;
   /** How far, in pixels at zoom 1, everything has to be from its usual place for a label to go back there at once. */
   private static final float FAR = 100f;
-  /** The least space between labels, in pixels at zoom 1. */
+  /**
+   * The space a label needs around it to go somewhere, in pixels at zoom 1. Where it is, it may stay until another one
+   * touches it.
+   */
   private static final float SPACE = 1f;
   /** How many labels in a row move on for another one that has no free place. */
   private static final int MOVES = 2;
@@ -98,8 +103,6 @@ final class Markers {
     /** When its label last went to another place, and the time before that. */
     float changedAt = Float.NEGATIVE_INFINITY;
     float changedBefore = Float.NEGATIVE_INFINITY;
-    /** Whether its label just left its usual place so that a less urgent one did not have to move again. */
-    boolean gaveWay;
     /** Whether its label has to stay while others move for it. */
     boolean settled;
 
@@ -127,7 +130,6 @@ final class Markers {
       this.takenAt = last.takenAt;
       this.changedAt = last.changedAt;
       this.changedBefore = last.changedBefore;
-      this.gaveWay = last.gaveWay && now - last.changedAt < HOLD;
       final float dt = now - last.time;
       for (int i = 0; i < this.speed.length; i++) {
         this.speed[i] = dt > 0f ? (this.at[i] - last.at[i]) / dt : last.speed[i];
@@ -262,71 +264,45 @@ final class Markers {
     if (last != null) {
       marker.follow(last, time);
     }
-    final boolean usualFree = free(marker, marker.usual(), space);
+    // the most urgent label is at its usual place as soon as that is clear, however close to something else
+    final boolean usualFree = free(marker, marker.usual(), mostUrgent(marker) ? 0f : space);
     if (!usualFree) {
       marker.takenAt = time;
     }
-    // near the bottom the usual place itself changes: the most urgent label follows it, unless it just moved
-    final boolean mostUrgent = marker == this.markers.getFirst();
-    final boolean elsewhere = last != null && last.label.place() != marker.usual().place()
-        && (last.moved() || !mostUrgent || time - last.changedAt < HOLD);
+    // near the bottom the usual place itself changes: the most urgent label follows it, others stay where they are
+    final boolean elsewhere = last != null && last.label.place() != marker.usual().place();
     final boolean back = !elsewhere || usualFree && mayGoBack(marker, time);
     if (elsewhere) {
       marker.order.sort(Comparator.comparing(s -> s == marker.usual() ? back ? 0 : 2
           : s.place() == last.label.place() ? 1 : 3));
     }
     marker.label = firstFree(marker, last, back);
-    if (last != null && marker.label != null && marker.label.place() != last.label.place()
-        && tooMany(marker, time)) {
-      keep(marker, last.label.place());
-    }
-    // no free place: others may go elsewhere for it, the less urgent ones rather than the more urgent ones
+    // no free place: others may go elsewhere for it, the less urgent ones rather than the more urgent ones; before
+    // those have to, labels may as well touch
     for (int i = this.markers.indexOf(marker); marker.label == null && i >= 0; i--) {
-      makeRoom(marker, marker.order, this.markers.subList(0, i), MOVES);
+      final var first = this.markers.subList(0, i);
+      if (!makeRoom(marker, marker.order, first, space, MOVES)) {
+        makeRoom(marker, marker.order, first, 0f, MOVES);
+      }
     }
     if (marker.label == null) {
       marker.label = marker.usual();
     }
   }
 
+  /** Whether it is the most urgent marker of this frame (or the only one). */
+  private boolean mostUrgent(Marker marker) {
+    return marker == this.markers.getFirst();
+  }
+
   /** Whether a label that is elsewhere may go back to its usual place, which is free. */
   private boolean mayGoBack(Marker marker, float time) {
+    if (mostUrgent(marker)) {
+      return true;
+    }
     final boolean nothingNear = free(marker, marker.usual(), FAR * Hud.zoom());
-    if (nothingNear && this.markers.size() == 1) {
-      return true; // it is alone
-    }
-    final float since = marker.gaveWay ? marker.changedAt : marker.changedBefore;
-    return time - since >= HOLD && (nothingNear || time - marker.takenAt >= HOLD)
+    return time - marker.changedBefore >= HOLD && (nothingNear || time - marker.takenAt >= HOLD)
         && lasts(marker, marker.usual().place()) >= AHEAD;
-  }
-
-  /**
-   * Whether moving the marker's label now would be, or would soon lead to, a third move within {@link #HOLD} seconds.
-   */
-  private boolean tooMany(Marker marker, float time) {
-    return time - marker.changedBefore < HOLD
-        || time - marker.changedAt < HOLD && time + lasts(marker, marker.label.place()) < marker.changedAt + HOLD;
-  }
-
-  /** Lets a label stay at {@code place} by moving the more urgent ones there instead, if they have room elsewhere. */
-  private void keep(Marker marker, Place place) {
-    final var spot = at(marker.spots, place);
-    if (spot == null || free(marker, spot, SPACE * Hud.zoom())) {
-      return; // it goes of its own accord
-    }
-    final var label = marker.label;
-    final var labels = this.markers.stream().map(m -> m.label).toList();
-    marker.label = null;
-    if (!makeRoom(marker, List.of(spot), List.of(), MOVES)) {
-      marker.label = label;
-      return;
-    }
-    for (int i = 0; i < labels.size(); i++) {
-      final var m = this.markers.get(i);
-      if (m != marker && m.label != labels.get(i)) {
-        m.gaveWay = true;
-      }
-    }
   }
 
   /**
@@ -336,7 +312,9 @@ final class Markers {
    */
   private Spot firstFree(Marker marker, Marker last, boolean usual) {
     final float space = SPACE * Hud.zoom();
-    final var free = marker.order.stream().filter(s -> free(marker, s, space)).toList();
+    final var free = marker.order.stream().filter(s -> free(marker, s,
+        s == marker.usual() && mostUrgent(marker) || last != null && s.place() == last.label.place() ? 0f : space))
+        .toList();
     if (free.isEmpty()) {
       return null;
     }
@@ -354,8 +332,7 @@ final class Markers {
   private float lasts(Marker marker, Place place) {
     final var others = this.markers.subList(0, this.markers.indexOf(marker));
     for (float t = AHEAD_STEP; t < AHEAD; t += AHEAD_STEP) {
-      // soon twice the least space, so that it does not count on a gap it would only just fit
-      final float space = SPACE * Hud.zoom() * (1f + Math.min(1f, t * 10f));
+      final float space = SPACE / 2f * Hud.zoom(); // it may stay until they touch, but should not count on that
       final var spot = at(marker.spotsIn(t), place);
       if (spot == null || !clearOfTexts(spot, space)) {
         return t;
@@ -392,8 +369,7 @@ final class Markers {
    * {@code moves} one after the other). Labels of the markers {@code first} do not leave their usual place for it.
    * Returns whether that worked; if not, nothing changed.
    */
-  private boolean makeRoom(Marker marker, List<Spot> spots, List<Marker> first, int moves) {
-    final float space = SPACE * Hud.zoom();
+  private boolean makeRoom(Marker marker, List<Spot> spots, List<Marker> first, float space, int moves) {
     for (var spot : spots) {
       if (!clearOfTexts(spot, space)) {
         continue;
@@ -410,7 +386,7 @@ final class Markers {
       marker.label = spot;
       marker.settled = true;
       inTheWay.forEach(m -> m.label = null);
-      final boolean room = inTheWay.stream().allMatch(m -> makeRoom(m, m.order, first, moves - 1));
+      final boolean room = inTheWay.stream().allMatch(m -> makeRoom(m, m.order, first, space, moves - 1));
       marker.settled = false;
       if (room) {
         return true;
