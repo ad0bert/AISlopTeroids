@@ -91,8 +91,11 @@ final class TitleState extends LevelState {
   private static final String[][] CONTROLS = { { "Mouse", "steer" }, { "W / S", "thrust / brake" },
       { "Left click / Ctrl", "fire" }, { "E", "hyperspace" }, { "P", "pause" }, { "O", "options" } };
 
+  /** How the laser's battery works, in short. */
+  static final String LASER_NOTE = "Holding fire drains the laser, letting go recharges it.";
+
   /**
-   * The controls as a table (keys in yellow, what they do in white), and two lines about the game below it, on a dark
+   * The controls as a table (keys in yellow, what they do in white), and a few lines about the game below it, on a dark
    * backing so the rocks drifting behind do not cut through the letters.
    */
   private void drawControls(UiCanvas ui, int width, float top) {
@@ -110,7 +113,7 @@ final class TitleState extends LevelState {
     final float colW = keyW + pad + doesW;
     final float gap = 56f * z;
     final String[] notes = { "Big rocks split in two, small ones shatter. Watch out for the red ship and the quick "
-        + "yellow scout.", extraShips(this.game.tuning().tuning().extraLifeEvery) };
+        + "yellow scout.", LASER_NOTE, extraShips(this.game.tuning().tuning().extraLifeEvery) };
     float noteW = 0f;
     for (String n : notes) {
       noteW = Math.max(noteW, Hud.width(ui, n, noteScale));

@@ -16,7 +16,7 @@ has no asset files.
 |---|---|---|
 | Steer | mouse | right stick |
 | Thrust / brake | `W` / `S` (or arrows up / down) | left stick up / down |
-| Fire | left click or `Ctrl` (hold for rapid fire) | `RB`, `RT` or `A` |
+| Fire | left click or `Ctrl` (hold for rapid fire, until the laser is flat) | `RB`, `RT` or `A` |
 | Hyperspace | `E` | `B` or `LB` |
 | View (cockpit, no cockpit, behind the ship) | `V` | `Y` |
 | Pause | `P` (or `Esc` to free the mouse) | `Start` |
@@ -100,6 +100,11 @@ The numbers below are for Normal.
   anyway 5 seconds later. Every ship, the first one too, is shielded for 3 seconds. Under the crosshair the HUD counts
   the shield down in whole seconds ("SHIELD 3", "SHIELD 2", "SHIELD 1", blinking in the last second); when it runs
   out, a soft falling tone sounds and "SHIELD DOWN" shows in amber for a second: from then on you can be hit.
+- **Laser:** every shot takes a charge from the laser's battery. A full one holds 35 shots (42 on Easy, 32 on Hard), and
+  holding fire empties it in between 5 and 6 seconds. It recharges only while you let go of fire: it starts about a
+  third of a second after, and takes a little under 5 seconds from flat to full. With a flat battery, fire only gives a
+  dry buzz. Every new ship comes with a full one. In the cockpit, the battery is the bar under the hyperspace bar on
+  the glass; in the other views it is `LASER` at the bottom left.
 - **Hyperspace:** `E` jumps your ship to a random place in the arena and stops it. It gets you out of a tight spot,
   but you might come out somewhere worse, and it needs 8 seconds before the next jump. It never puts you inside a rock
   or the enemy ship (it comes out at least 15 m from them), but it may still put you next to trouble, with a rock or a
