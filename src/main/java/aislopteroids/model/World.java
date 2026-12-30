@@ -671,9 +671,9 @@ public final class World {
   }
 
   /**
-   * When a rock first touches the ship if both keep their velocity, its copies beyond the arena's walls included and the
-   * ship's shield left out; infinite if not within {@link #CLEAR_COURSE}. Unlike {@link #threats} it follows the rock
-   * any number of times across the arena, for custom tuning with a small arena or fast rocks.
+   * When a rock first touches the ship if both keep their velocity, its copies beyond the arena's walls included and
+   * the ship's shield left out; infinite if not within {@link #CLEAR_COURSE}. Unlike {@link #threats} it follows the
+   * rock several times across the arena, for custom tuning with a small arena or fast rocks.
    */
   private float timeToHit(Asteroid a) {
     final var closing = new Vector3f(a.velocity).sub(this.ship.velocity);

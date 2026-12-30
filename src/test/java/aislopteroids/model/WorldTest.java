@@ -752,8 +752,8 @@ class WorldTest {
 
   @Test
   void aWaveWithNoClearCourseStillStartsAtOnceWithAllItsRocksAtTheSafeDistance() {
-    // rocks that hang still, and a ship so fast that it sweeps nearly all of a small arena in 3 seconds; the second safe
-    // distance is more than the arena has
+    // rocks that hang still, and a ship so fast that it sweeps nearly all of a small arena in 3 seconds; the second
+    // safe distance is more than the arena has
     for (float safe : new float[] {30f, 40f}) {
       final var t = wavesOnly(Difficulty.NORMAL);
       t.arena = 20f;
